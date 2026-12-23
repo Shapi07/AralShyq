@@ -90,8 +90,7 @@ partial class Dock {
                 else { end=null; paused=null; done=false; }
                 break;
             case "Position":
-                var panel=Find<StackPanel>("Placement");
-                panel.Visibility=panel.IsVisible?Visibility.Collapsed:Visibility.Visible;
+                OpenSettings();
                 break;
             case "West": case "East": case "North":
                 edge=name;

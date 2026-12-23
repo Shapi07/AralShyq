@@ -1,0 +1,314 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Forms=System.Windows.Forms;
+
+partial class Dock {
+    readonly Dictionary<string,string> prefs=new Dictionary<string,string>();
+    string prefFile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AralShyq","settings.ini");
+    string ReadPref(string key){
+        string value;
+        return prefs.TryGetValue(key,out value)?value:"";
+    }
+    int Opt(string key,int count){
+        int n;
+        return int.TryParse(ReadPref(key),out n) && n>=0 && n<count?n:0;
+    }
+    void LoadPrefs(){
+        prefs.Clear();
+        if(!File.Exists(prefFile)) return;
+        try{
+            foreach(string line in File.ReadAllLines(prefFile)){
+                int i=line.IndexOf('=');
+                if(i>0) prefs[line.Substring(0,i)]=line.Substring(i+1);
+            }
+        }catch(IOException){}catch(UnauthorizedAccessException){}
+    }
+    void SavePrefs(){
+        if(testing && !checkingPrefs) return;
+        try{
+            Directory.CreateDirectory(Path.GetDirectoryName(prefFile));
+            var lines=new List<string>();
+            foreach(var pair in prefs) lines.Add(pair.Key+"="+pair.Value);
+            string tmp=prefFile+".tmp";
+            File.WriteAllLines(tmp,lines);
+            if(File.Exists(prefFile)) File.Replace(tmp,prefFile,null);
+            else File.Move(tmp,prefFile);
+        }catch(Exception ex){
+            MessageBox.Show("AralShyq · "+ex.Message);
+        }
+    }
+    void SaveLocation(){
+        prefs["monitor"]=monitor??"";
+        prefs["edge"]=edge=="West"?"1":edge=="East"?"2":"0";
+        prefs["x"]=centerX.HasValue?Math.Round(centerX.Value).ToString():"";
+        prefs["y"]=top.HasValue?Math.Round(top.Value).ToString():"";
+        SavePrefs();
+    }
+    double Zoom {get{return new[]{1,.9,1.1,1.2}[Opt("zoom",4)];}}
+    double Motion {get{return new[]{1,.72,1.35,0}[Opt("motion",4)];}}
+    string L(string s){
+        string[] parts=s.Split('|');
+        return parts.Length==3?parts[Opt("lang",3)]:s;
+    }
+    void ApplyPrefs(string key){
+        bool init=key=="";
+        if(init || key=="edge" || key=="monitor" || key=="notch"){
+            monitor=ReadPref("monitor");
+            Find<CheckBox>("Notch").IsChecked=Opt("notch",2)==0;
+            HandleAction(new[]{"North","West","East"}[Opt("edge",3)]);
+            int x,y;
+            if(init && int.TryParse(ReadPref("x"),out x) && int.TryParse(ReadPref("y"),out y)){
+                centerX=x;top=y;
+            }else if(!init){prefs.Remove("x");prefs.Remove("y");}
+            Center();
+        }
+        Find<CheckBox>("Hover").IsChecked=Opt("hover",2)==0;
+        Find<CheckBox>("Shake").IsChecked=Opt("shake",2)>0;
+        Find<CheckBox>("History").IsChecked=Opt("history",2)>0;
+        win.Topmost=Opt("top",2)==0;
+        win.ShowInTaskbar=Opt("task",2)>0;
+        if(init || key=="zoom"){
+            Find<Grid>("Stage").LayoutTransform=new ScaleTransform(Zoom,Zoom);
+            Find<ScrollViewer>("Viewport").MaxHeight=Math.Max(150,WorkArea().Height/Zoom-65);
+        }
+        if(init || key=="font" || key=="scroll"){
+            int size=new[]{17,15,19}[Opt("font",3)];
+            foreach(string n in new[]{"Track","FullRepeat"}) Find<TextBlock>(n).FontSize=size;
+            Find<TextBlock>("Clock").FontSize=size-1;
+            ScrollTitle();ScrollTitle(false);
+        }
+        if(init || key=="tab") ShowSection(Opt("tab",2)==0);
+        Find<Grid>("Shortcuts").Visibility=Opt("apps",2)==0?Visibility.Visible:Visibility.Collapsed;
+        Find<TextBlock>("Power").Visibility=Opt("battery",2)==0?Visibility.Visible:Visibility.Collapsed;
+        AnimatePulse(playingNow);
+        Theme(hasTrack || Expanded?swatch:null,true);
+        Find<Button>("MusicTab").Content=L("Музыка|Музыка|Music");
+        Find<Button>("ToolsTab").Content=L("Инструменты|Құралдар|Tools");
+        Find<Button>("Quit").Content=L("Выход|Шығу|Exit");
+        Find<Button>("TimerTab").Content=L("Таймер|Таймер|Timer");
+        Find<Button>("WatchTab").Content=L("Секундомер|Секундомер|Stopwatch");
+        Find<CheckBox>("History").Content=L("История буфера|Буфер тарихы|Clipboard history");
+        var menu=tray.ContextMenuStrip.Items;
+        menu[0].Text=Find<Button>("MusicTab").Content.ToString();
+        menu[1].Text=Find<Button>("ToolsTab").Content.ToString();
+        menu[2].Text=L("Настройки|Баптаулар|Settings");
+        menu[5].Text=Find<Button>("Quit").Content.ToString();
+    }
+    Window settings;
+    StackPanel page;
+    Brush inkBrush,muted,paper,selected,highlight;
+    int section=3;
+    string[] sections={
+        "Положение|Орналасу|Position & docking","Мониторы|Экрандар|Displays",
+        "Взаимодействие|Әрекеттесу|Interaction","Оформление|Безендіру|Appearance",
+        "Вкладки острова|Арал қойындылары|Island tabs","Виджеты и приложения|Виджеттер мен қолданбалар|Widgets & apps",
+        "Буфер обмена|Алмасу буфері|Clipboard","Панель задач|Тапсырмалар тақтасы|Taskbar",
+        "Текст и размер|Мәтін және өлшем|Text & size","Язык|Тіл|Language",
+        "О приложении|Қолданба туралы|About","Поддержка|Қолдау|Support"};
+    void OpenSettings(){
+        if(settings!=null){
+            settings.WindowState=WindowState.Normal;settings.Activate();return;
+        }
+        settings=new Window{Title="AralShyq",Icon=win.Icon,Width=930,Height=710,MinWidth=660,MinHeight=430,
+            MaxHeight=SystemParameters.WorkArea.Height,MaxWidth=SystemParameters.WorkArea.Width,
+            WindowStartupLocation=WindowStartupLocation.CenterScreen,FontFamily=new FontFamily("Segoe UI"),FontSize=14};
+        settings.Closed+=delegate{settings=null;page=null;};
+        settings.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape) settings.Close();};
+        PaintSettings();
+        if(testing) settings.Opacity=0;
+        else if(Expanded && temporary) TogglePanel();
+        settings.Show();
+    }
+    TextBlock Label(string s,double size,Brush color){
+        return new TextBlock{Text=L(s),Foreground=color,FontSize=size,FontWeight=size>=15?FontWeights.SemiBold:FontWeights.Normal,
+            TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
+    }
+    static readonly ControlTemplate pill=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+        @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>
+        <Border Name='bg' CornerRadius='11' Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}'>
+        <ContentPresenter VerticalAlignment='Center'/></Border>
+        <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='bg' Property='Opacity' Value='0.72'/></Trigger>
+        <Trigger Property='IsPressed' Value='True'><Setter TargetName='bg' Property='Opacity' Value='0.5'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+    Button Chip(string text,bool active,Action click){
+        var b=new Button{Content=L(text),Foreground=active?highlight:inkBrush,Background=active?selected:settings.Background,
+            Template=pill,Padding=new Thickness(14,8,14,8),Margin=new Thickness(0,4,6,2),Cursor=System.Windows.Input.Cursors.Hand,
+            FontWeight=active?FontWeights.SemiBold:FontWeights.Normal};
+        b.Click+=delegate{click();};
+        return b;
+    }
+    ScrollViewer contentScroll;
+    void PaintSettings(bool animate=false){
+        double offset=animate || contentScroll==null?0:contentScroll.VerticalOffset;
+        int theme=Opt("theme",3);
+        bool dark=theme==1 || (theme==0 && object.Equals(Microsoft.Win32.Registry.GetValue(
+            @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1),0));
+        Func<int,int,Brush> color=(a,b)=>new SolidColorBrush(RGB(dark?a:b));
+        settings.Background=color(0x101618,0xF1F5F5);
+        paper=color(0x1B2427,0xFFFFFF);inkBrush=color(0xF0F6F6,0x17262B);
+        muted=color(0xAEC1C4,0x53666E);selected=color(0x214C48,0xD2F6EB);highlight=color(0x8AF3D5,0x00634F);
+        var root=new DockPanel{Background=settings.Background};
+        var nav=new StackPanel{Margin=new Thickness(15,24,9,12)};
+        var brand=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(10,0,0,20)};
+        brand.Children.Add(new Image{Source=win.Icon,Width=36,Height=36,Margin=new Thickness(0,0,11,0)});
+        brand.Children.Add(Label("AralShyq",21,inkBrush));nav.Children.Add(brand);
+        var search=new TextBox{Background=paper,Foreground=inkBrush,CaretBrush=inkBrush,BorderThickness=new Thickness(0),Padding=new Thickness(10,6,10,6),
+            ToolTip=L("Поиск разделов|Бөлімдерді іздеу|Search sections")};
+        var hint=Label("⌕   Поиск разделов|⌕   Бөлімдерді іздеу|⌕   Search sections",14,muted);
+        hint.Margin=new Thickness(10,0,0,0);hint.IsHitTestVisible=false;
+        var box=new Grid{Margin=new Thickness(0,0,6,10)};
+        box.Children.Add(search);box.Children.Add(hint);nav.Children.Add(box);
+        var side=new ScrollViewer{Content=nav,Width=255,Background=paper,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        root.Children.Add(side);
+        string icons="\uE81E\uE7F4\uE962\uE790\uE8A9\uE71D\uE77F\uE7F8\uE8D2\uE774\uE946\uE897";
+        for(int i=0;i<sections.Length;i++){
+            int index=i;
+            var b=Chip("",i==section,delegate{section=index;PaintSettings(true);});
+            if(i!=section)b.Background=paper;
+            var row=new DockPanel();
+            var icon=Label(icons[i].ToString(),16,highlight);
+            icon.FontFamily=new FontFamily("Segoe MDL2 Assets");icon.Margin=new Thickness(0,0,12,0);
+            row.Children.Add(icon); row.Children.Add(Label(sections[i],14,i==section?highlight:inkBrush));
+            b.Content=row;nav.Children.Add(b);
+            search.TextChanged+=delegate{
+                hint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;
+                b.Visibility=L(sections[index]).IndexOf(search.Text.Trim(),StringComparison.CurrentCultureIgnoreCase)>=0?Visibility.Visible:Visibility.Collapsed;
+            };
+        }
+        page=new StackPanel{Margin=new Thickness(30,26,30,26)};
+        page.Children.Add(Label(sections[section],28,inkBrush));
+        var sub=Label("Изменения сохраняются автоматически|Өзгерістер автоматты түрде сақталады|Changes save automatically",14,muted);
+        sub.Margin=new Thickness(0,5,0,12);page.Children.Add(sub);
+        BuildPage();
+        contentScroll=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        root.Children.Add(contentScroll);settings.Content=root;
+        contentScroll.ScrollToVerticalOffset(offset);
+        if(animate && Motion>0 && SystemParameters.ClientAreaAnimation){
+            var t=TimeSpan.FromMilliseconds(200*Motion);
+            page.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.45,1,t));
+            var move=new TranslateTransform();page.RenderTransform=move;
+            move.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(9,0,t){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
+        }
+    }
+    WrapPanel Card(string title,string description=""){
+        var group=new StackPanel();
+        group.Children.Add(Label(title,16,inkBrush));
+        if(description!="")group.Children.Add(Label(description,14,muted));
+        var row=new WrapPanel{Margin=new Thickness(0,6,0,0)};
+        group.Children.Add(row);
+        page.Children.Add(new Border{Background=paper,CornerRadius=new CornerRadius(17),Padding=new Thickness(18,14,16,14),Margin=new Thickness(0,12,0,0),Child=group});
+        return row;
+    }
+    void Choice(string key,string title,params string[] choices){
+        var row=Card(title);
+        int value=Opt(key,choices.Length);
+        for(int i=0;i<choices.Length;i++){
+            int n=i;
+            bool active=key=="monitor"?ReadPref(key)==choices[i] || (ReadPref(key)=="" && choices[i]==Forms.Screen.PrimaryScreen.DeviceName):value==i;
+            var option=Chip((active?"✓  ":"")+L(choices[i]),active,delegate{
+                prefs[key]=key=="monitor"?choices[n]:n.ToString();
+                ApplyPrefs(key);SavePrefs();PaintSettings();
+            });
+            int[] palette=key=="surface"?new[]{0x121619,0x80C8D9,0x9BA7B8,0xDE7594,0xAC94EE,0xFFA670,0xFFB2CE,0x66DFE4}:
+                key=="base"?new[]{0x33373F,0,0x182858,0x145346}:
+                key=="accent"?new[]{0,0x36CAA0,0x54BAFF,0xE4AE36,0xBE93FF}:null;
+            if(palette!=null && !(key=="accent" && i==0)){
+                var line=new StackPanel{Orientation=Orientation.Horizontal};
+                line.Children.Add(new Border{Width=12,Height=12,CornerRadius=new CornerRadius(6),Background=new SolidColorBrush(RGB(palette[i])),Margin=new Thickness(0,0,7,0)});
+                line.Children.Add(Label(option.Content.ToString(),14,option.Foreground));
+                option.Content=line;
+            }
+            row.Children.Add(option);
+        }
+    }
+    void Switch(string key,string title,bool on){
+        string yes="Вкл|Қосу|On",no="Выкл|Өшіру|Off";
+        Choice(key,title,on?yes:no,on?no:yes);
+    }
+    void BuildPage(){
+        switch(section){
+        case 0:
+            Choice("edge","Привязка|Орны|Dock","Сверху|Жоғары|Top","Слева|Сол жақ|Left","Справа|Оң жақ|Right");
+            Switch("notch","Вырез MacBook сверху|Жоғарғы MacBook ойығы|MacBook notch at top",true);
+            Card("Shift + 🖱","Перетащите остров для точного размещения|Аралды қажетті орынға сүйреңіз|Drag the island to position it freely");
+            break;
+        case 1:
+            Choice("monitor","Экран острова|Арал экраны|Island display",Array.ConvertAll(Forms.Screen.AllScreens,s=>s.DeviceName));
+            Switch("top","Поверх окон|Терезелер үстінде|Always on top",true);break;
+        case 2:
+            Switch("hover","Раскрывать при наведении|Меңзегенде ашу|Expand on hover",true);
+            Choice("delay","Задержка|Кідіріс|Hover delay","95 ms","200 ms","400 ms");
+            Choice("motion","Раскрытие острова|Аралдың ашылуы|Expansion","Плавно|Бірқалыпты|Smooth","Быстро|Жылдам|Fast","Медленно|Баяу|Slow","Мгновенно|Бірден|Instant");
+            Switch("shake","Встряхивание мыши|Тінтуірді сілку|Mouse shake",false);break;
+        case 3:
+            Choice("theme","Тема настроек|Баптау тақырыбы|Settings theme","Windows","Тёмная|Қараңғы|Dark","Светлая|Жарық|Light");
+            Choice("surface","Поверхность острова|Арал беті|Island surface","Solid","Glass","Acrylic","Rosé","Lavender","Peach","Sakura","Candy glass");
+            Choice("base","Основа|Негіз|Base","Graphite","OLED Black","Midnight","Pine");
+            Choice("accent","Цвет подсветки|Жарық түсі|Accent","Обложка|Мұқаба|Album art","Mint","Sky","Gold","Lilac");
+            Switch("eq","Эквалайзер в такт музыке|Музыка ырғағы|Audio visualizer",true);break;
+        case 4:
+            Choice("tab","При запуске|Іске қосқанда|Startup tab","Музыка|Музыка|Music","Инструменты|Құралдар|Tools");
+            Switch("scroll","Прокрутка названий|Атауларды айналдыру|Scroll track titles",true);break;
+        case 5:
+            Switch("battery","Заряд батареи|Батарея заряды|Battery",true);
+            Switch("apps","Ярлыки приложений|Қолданба белгішелері|App shortcuts",true);
+            Card("Стартовые ярлыки|Таңбашалар|Pinned apps","Перетащите папку или .exe на остров. Правый клик удаляет ярлык.|Қалтаны не .exe файлын аралға сүйреңіз. Оң жақ батырмамен өшіріңіз.|Drop folders or .exe files on the island. Right-click to remove.");
+            break;
+        case 6:
+            Switch("history","История буфера|Буфер тарихы|Clipboard history",false);
+            Card("10 + 3","До 10 текстов и 3 изображений в памяти, включая секреты. Отключение очищает историю.|Жадта 10 мәтін мен 3 сурет, оның ішінде құпия деректер болуы мүмкін. Өшіргенде тазаланады.|Up to 10 texts and 3 images in memory, including secrets. Turning off clears them.")
+                .Children.Add(Chip("Очистить|Тазалау|Clear",false,delegate{ClearHistory();}));break;
+        case 7:
+            Switch("task","Значок на панели задач|Тапсырмалар тақтасының белгішесі|Show taskbar icon",false);
+            Card("AralShyq","Значок в трее остаётся доступен. Правый клик открывает меню.|Белгіше жүйелік науада қалады. Оң жақ батырма мәзірді ашады.|The tray icon stays available. Right-click for the menu.");break;
+        case 8:
+            Choice("zoom","Масштаб острова|Арал өлшемі|Island scale","100%","90%","110%","120%");
+            Choice("font","Название трека и часы|Ән атауы мен сағат|Track title & clock","M","S","L");break;
+        case 9:Choice("lang","Настройки и навигация|Баптаулар мен мәзір|Settings & navigation","Русский","Қазақша","English");break;
+        case 10:Card("AralShyq  0.13.0","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
+        case 11:
+            Card("Ctrl + Alt + D","Показать или свернуть остров|Аралды ашу немесе жабу|Toggle the island");
+            Card("GitHub Issues").Children.Add(Link("Сообщить об ошибке|Қате туралы хабарлау|Report a bug","/issues/new"));break;
+        }
+    }
+    Button Link(string title,string suffix){
+        return Chip(title,false,delegate{System.Diagnostics.Process.Start("https://github.com/Shapi07/AralShyq"+suffix);});
+    }
+    bool checkingPrefs;
+    void CheckPreferences(){
+        prefFile=Path.GetTempFileName();
+        checkingPrefs=true;
+        try{
+            OpenSettings();
+            for(int lang=0;lang<3;lang++){
+                prefs["lang"]=lang.ToString();
+                for(section=0;section<sections.Length;section++){
+                    PaintSettings();settings.UpdateLayout();
+                    if(page.Children.Count<3)throw new Exception("Missing settings");
+                }
+            }
+            section=3;PaintSettings();
+            var row=(StackPanel)((Border)page.Children[3]).Child;
+            ((Button)((WrapPanel)row.Children[1]).Children[4]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            prefs["zoom"]="2";SavePrefs();LoadPrefs();ApplyPrefs("");
+            if(Opt("surface",8)!=4 || Zoom!=1.1 || L("а|б|c")!="c")throw new Exception("Settings restore");
+            var restored=new Dock{prefFile=prefFile};
+            restored.LoadPrefs();
+            if(restored.Zoom!=1.1 || restored.Opt("surface",8)!=4)throw new Exception("Fresh settings");
+            prefs["lang"]="0";
+            PaintSettings();settings.UpdateLayout();
+            var frame=new System.Windows.Media.Imaging.RenderTargetBitmap((int)settings.ActualWidth,(int)settings.ActualHeight,96,96,PixelFormats.Pbgra32);
+            frame.Render((Visual)settings.Content);
+            var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(frame));
+            using(var file=File.Create("preview-settings.png"))encoder.Save(file);
+            settings.Close();
+            Console.WriteLine("12 settings pages x 3 languages, save and restore OK");
+        }finally{checkingPrefs=false;File.Delete(prefFile);}
+    }
+}
+

@@ -19,7 +19,7 @@ partial class Dock {
         if(!over) manualClose=false;
         if(over && (Expanded || manualClose || Find<CheckBox>("Hover").IsChecked!=true)) return;
         if(!over && !temporary) return;
-        hoverDelay.Interval=TimeSpan.FromMilliseconds(over?95:330);
+        hoverDelay.Interval=TimeSpan.FromMilliseconds(over?new[]{95,200,400}[Opt("delay",3)]:330);
         hoverDelay.Start();
     }
     void HoverTick(){
@@ -86,7 +86,7 @@ partial class Dock {
     readonly double[] levels=new double[5];
     bool animated;
     void AnimatePulse(bool playing){
-        bool active=playing && SystemParameters.ClientAreaAnimation && !testing;
+        bool active=playing && Opt("eq",2)==0 && SystemParameters.ClientAreaAnimation && !testing;
         if(animated==active && scales[0]!=null) return;
         animated=active;
         int i=0;
@@ -142,7 +142,7 @@ partial class Dock {
         double viewport=mini?136:window.ActualWidth;
         if(viewport<=0) return;
         if(length<=viewport) return;
-        if(!SystemParameters.ClientAreaAnimation){
+        if(!SystemParameters.ClientAreaAnimation || Opt("scroll",2)>0){
             title.Width=viewport;
             return;
         }

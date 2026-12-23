@@ -58,7 +58,7 @@ partial class Dock {
         ResizeMini();
         Theme(hasTrack || open ? swatch:null);
         Mark();
-        double limit=Math.Max(150,WorkArea().Height-65);
+        double limit=Math.Max(150,WorkArea().Height/Zoom-65);
         view.MaxHeight=limit;
         view.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;
         body.Measure(new Size(352,double.PositiveInfinity));
@@ -82,7 +82,7 @@ partial class Dock {
             body.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty,null);
             body.RenderTransform.BeginAnimation(ScaleTransform.ScaleXProperty,null);
         };
-        if(!motionTest && (testing || !SystemParameters.ClientAreaAnimation)){ finish(); return; }
+        if(!motionTest && (testing || Motion==0 || !SystemParameters.ClientAreaAnimation)){ finish(); return; }
         if(Docked){
             // One fixed, transparent host avoids recentering the native window every frame.
             double wide=352+shell.Padding.Left+shell.Padding.Right;
@@ -91,7 +91,7 @@ partial class Dock {
             stage.Height=full+cap;
             view.Width=352;
             view.Height=full;
-            var span=TimeSpan.FromMilliseconds(open?370:285);
+            var span=TimeSpan.FromMilliseconds((open?370:285)*Motion);
             var widen=new DoubleAnimation(startWidth,open?wide:small+shell.Padding.Left+shell.Padding.Right,span){
                 EasingFunction=open?(IEasingFunction)new QuarticEase{EasingMode=EasingMode.EaseOut}:new SineEase{EasingMode=EasingMode.EaseInOut}
             };
@@ -101,7 +101,7 @@ partial class Dock {
             drop.Completed+=delegate {finish();};
             shell.BeginAnimation(FrameworkElement.WidthProperty,widen);
             shell.BeginAnimation(FrameworkElement.HeightProperty,drop);
-            var fade=new DoubleAnimation(opacity,open?1:0,TimeSpan.FromMilliseconds(open?260:190)){
+            var fade=new DoubleAnimation(opacity,open?1:0,TimeSpan.FromMilliseconds((open?260:190)*Motion)){
                 EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}
             };
             body.BeginAnimation(UIElement.OpacityProperty,fade);
@@ -111,7 +111,7 @@ partial class Dock {
             body.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty,zoom);
             return;
         }
-        var time=TimeSpan.FromMilliseconds(open?320:235);
+        var time=TimeSpan.FromMilliseconds((open?320:235)*Motion);
         var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
         var curve=new SineEase{EasingMode=EasingMode.EaseInOut};
         var reveal=new DoubleAnimation(height,open?full:0,time){EasingFunction=open?(IEasingFunction)ease:curve};

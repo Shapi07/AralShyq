@@ -10,7 +10,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("AralShyq")]
 [assembly: AssemblyProduct("AralShyq")]
-[assembly: AssemblyFileVersion("0.12.0.0")]
+[assembly: AssemblyFileVersion("0.13.0.0")]
 
 partial class Dock {
     bool testing;
@@ -140,6 +140,7 @@ partial class Dock {
             monitor=Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(win).Handle).DeviceName;
             centerX=win.Left+win.ActualWidth/2;
             top=win.Top;
+            SaveLocation();
             Center();
         };
         win.SizeChanged+=delegate { Center(); };
@@ -155,6 +156,18 @@ partial class Dock {
         var check=Find<CheckBox>("History");
         check.Checked+=delegate { sequence=GetClipboardSequenceNumber(); Find<StackPanel>("SearchTools").Visibility=Visibility.Visible; DrawHistory(); };
         check.Unchecked+=delegate { ClearHistory(); Find<StackPanel>("SearchTools").Visibility=Visibility.Collapsed; };
+        if(!test){
+            LoadPrefs();
+            win.SourceInitialized+=delegate {ApplyPrefs("");};
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--settings")>=0)
+                win.Loaded+=delegate {if(settings==null)OpenSettings();};
+            win.Closed+=delegate {if(settings!=null)settings.Close();};
+            check.Click+=delegate {
+                prefs["history"]=check.IsChecked==true?"1":"0";
+                SavePrefs();
+                if(settings!=null)PaintSettings();
+            };
+        }
         var tick=new DispatcherTimer{ Interval=TimeSpan.FromMilliseconds(500) };
         tick.Tick+=delegate { Refresh(); if(++ticks%2==0) UpdateMedia(); };
         Refresh();
@@ -483,6 +496,7 @@ partial class Dock {
             ToggleVisibility();
             if(!win.IsVisible) throw new Exception("Tray show");
             Console.WriteLine("Tray commands and motion OK");
+            CheckPreferences();
             win.Close();
         } else new Application().Run(win);
     }

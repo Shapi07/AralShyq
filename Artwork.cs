@@ -67,15 +67,20 @@ partial class Dock {
         return ((LinearGradientBrush)Find<Border>("Shell").Background).GradientStops[0].Color;
     }
     Color? currentTone;
-    void Theme(Color? tone){
-        if(tone==currentTone) return;
+    void Theme(Color? tone,bool force=false){
+        int accentIndex=Opt("accent",5);
+        if(accentIndex>0) tone=RGB(new[]{0,0x4AE6BF,0x54BAFF,0xFFC259,0xBE93FF}[accentIndex]);
+        if(!force && tone==currentTone) return;
         currentTone=tone;
         var c=tone??RGB(0x71F1CA);
         var accent=tone.HasValue?Blend(c,Colors.White,.53):c;
         var shell=Find<Border>("Shell");
         var card=Find<Border>("MusicCard");
-        var ink=RGB(0x090C11);
+        var ink=RGB(new[]{0x090C11,0,0x091531,0x062421}[Opt("base",4)]);
+        int surface=Opt("surface",8);
+        if(surface>=3) ink=Blend(ink,RGB(new[]{0xE15A82,0x9672FF,0xFFA05C,0xFFAACC,0x62CCFF}[surface-3]),.31);
         shell.Background=Shade(shell.Background,Blend(ink,c,tone.HasValue?.28:0),Blend(ink,c,tone.HasValue?.075:0));
+        shell.Background.Opacity=surface==1?.74:surface==2?.89:surface==7?.82:1;
         shell.BorderBrush=Solid(shell.BorderBrush,tone.HasValue?Blend(ink,c,.52):RGB(0x344047));
         card.Background=Shade(card.Background,tone.HasValue?Blend(ink,c,.33):RGB(0x203937),tone.HasValue?Blend(ink,c,.10):RGB(0x202431));
         card.BorderBrush=Solid(card.BorderBrush,tone.HasValue?Blend(ink,c,.46):RGB(0x324447));

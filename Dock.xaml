@@ -234,7 +234,7 @@
      </StackPanel>
     </Border>
 
-    <Grid Margin="0,6,0,4">
+    <Grid Name="Shortcuts" Margin="0,6,0,4">
      <Grid.ColumnDefinitions><ColumnDefinition Width="99"/><ColumnDefinition/><ColumnDefinition Width="101"/></Grid.ColumnDefinitions>
      <Button Tag="explorer.exe"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#F7C878" VerticalAlignment="Center" Margin="0,0,7,0">&#xE838;</TextBlock><TextBlock>Файлы</TextBlock></StackPanel></Button>
      <Button Grid.Column="1" Tag="calc.exe" ToolTip="Калькулятор"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#A8B8FF" VerticalAlignment="Center" Margin="0,0,7,0">&#xE8EF;</TextBlock><TextBlock>Калькулятор</TextBlock></StackPanel></Button>

@@ -25,8 +25,9 @@ partial class Dock {
         var menu=new Forms.ContextMenuStrip{ShowImageMargin=false};
         menu.Items.Add("Музыка",null,delegate {OpenFromTray(true);});
         menu.Items.Add("Инструменты",null,delegate {OpenFromTray(false);});
+        menu.Items.Add("Настройки",null,delegate {OpenSettings();});
         var visibility=menu.Items.Add("Скрыть остров",null,delegate {ToggleVisibility();});
-        menu.Opening+=delegate {visibility.Text=win.IsVisible?"Скрыть остров":"Показать остров";};
+        menu.Opening+=delegate {visibility.Text=win.IsVisible?L("Скрыть остров|Аралды жасыру|Hide island"):L("Показать остров|Аралды көрсету|Show island");};
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Выход",null,delegate {win.Close();});
         using(var data=Assembly.GetExecutingAssembly().GetManifestResourceStream("Brand.ico"))
