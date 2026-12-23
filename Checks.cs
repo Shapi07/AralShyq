@@ -8,6 +8,7 @@ class Checks {
         for(int i=0;i<12;i++) if(shake.Move(i*100,i*50)) return 5;
         if(shake.Move(900,600) || shake.Move(1100,650) || shake.Move(900,700) || !shake.Move(1100,750)) return 6;
         if(shake.Move(900,800)) return 7;
+        if(Logic.Kind("https://example.org")!="Links" || Logic.Kind("var x = 2;")!="Code" || Logic.Kind("обычная фраза")!="Text") return 8;
         var l = new Logic();
         for(int i=0;i<12;i++) l.Add(i.ToString());
         l.Add("7");

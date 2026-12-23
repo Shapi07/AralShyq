@@ -49,7 +49,11 @@ partial class Dock {
     void DrawHistory(){
         var panel=Find<StackPanel>("Clips");
         panel.Children.Clear();
+        var query=Find<TextBox>("Query").Text.Trim();
+        var pictures=Find<System.Windows.Controls.Primitives.UniformGrid>("Pictures");
+        pictures.Visibility=filter=="All" && query.Length==0?Visibility.Visible:Visibility.Collapsed;
         foreach(string s in history.Items){
+            if(filter!="All" && Logic.Kind(s)!=filter || s.IndexOf(query,StringComparison.CurrentCultureIgnoreCase)<0) continue;
             string value=s;
             var preview=new TextBlock {Text=value.Replace('\n',' ').Replace('\r',' '),Width=300,TextTrimming=TextTrimming.CharacterEllipsis};
             var button=new Button{Content=preview,ToolTip="Скопировать"};
@@ -61,6 +65,9 @@ partial class Dock {
             };
             panel.Children.Add(button);
         }
+        var empty=Find<TextBlock>("Empty");
+        empty.Visibility=panel.Children.Count==0 && (pictures.Visibility!=Visibility.Visible || pictures.Children.Count==0)?Visibility.Visible:Visibility.Collapsed;
+        empty.Text=query.Length>0 || filter!="All"?"Ничего не найдено":"История пуста";
     }
 
     void Click(object sender, RoutedEventArgs e){
@@ -69,7 +76,7 @@ partial class Dock {
 
         if(button.Name=="Quit"){ win.Close(); return; }
         if(button.Name=="Toggle"){
-            TogglePanel();
+            HeaderClick();
             return;
         }
         if(HandleAction(button.Name)) return;
@@ -121,15 +128,17 @@ partial class Dock {
         if(!test) win.SourceInitialized+=delegate {SetupKey();};
         SetupSeek();
         SetupExtras();
+        SetupIsland();
         win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape && !closing && Find<StackPanel>("Body").IsVisible) TogglePanel();};
         var check=Find<CheckBox>("History");
-        check.Checked+=delegate { sequence=GetClipboardSequenceNumber(); };
-        check.Unchecked+=delegate { history.Items.Clear(); Find<System.Windows.Controls.Primitives.UniformGrid>("Pictures").Children.Clear(); DrawHistory(); };
+        check.Checked+=delegate { sequence=GetClipboardSequenceNumber(); Find<StackPanel>("SearchTools").Visibility=Visibility.Visible; DrawHistory(); };
+        check.Unchecked+=delegate { ClearHistory(); Find<StackPanel>("SearchTools").Visibility=Visibility.Collapsed; };
         var tick=new DispatcherTimer{ Interval=TimeSpan.FromMilliseconds(500) };
         tick.Tick+=delegate { Refresh(); if(++ticks%2==0) UpdateMedia(); };
         Refresh();
         tick.Start();
         if(test){
+            tick.Stop();
             win.Opacity=0;
             win.Show();
             if(probe){
@@ -192,6 +201,50 @@ partial class Dock {
                 timeout.Stop();
                 if(Find<StackPanel>("Body").IsVisible!=(step==0) || closing) throw new Exception("Motion");
             }
+            Action<int> pump=ms=>{
+                var frame=new DispatcherFrame();
+                var timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(ms)};
+                timer.Tick+=delegate {frame.Continue=false;};
+                timer.Start();
+                Dispatcher.PushFrame(frame);
+                timer.Stop();
+            };
+            win.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});
+            pump(55);
+            if(Expanded) throw new Exception("No hover delay");
+            pump(165);
+            if(!temporary || !Expanded || win.ActualWidth<=small || win.ActualWidth>=382.1) throw new Exception("Hover transition "+win.ActualWidth);
+            pump(380);
+            win.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseLeaveEvent});
+            pump(125);
+            win.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});
+            pump(410);
+            if(!Expanded) throw new Exception("Return to island");
+            dragging=true;
+            win.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseLeaveEvent});
+            pump(475);
+            if(!Expanded) throw new Exception("Seek interrupted");
+            dragging=false;
+            pump(730);
+            if(Expanded || closing || Math.Abs(win.ActualWidth-small)>2) throw new Exception("Did not collapse");
+            win.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});
+            pump(520);
+            HeaderClick();
+            win.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseLeaveEvent});
+            pump(490);
+            if(!Expanded || temporary) throw new Exception("Pin");
+            HeaderClick();
+            pump(330);
+            history.Add("https://example.org");
+            history.Add("var sample = 1;");
+            FilterClips("Links");
+            if(Find<StackPanel>("Clips").Children.Count!=1) throw new Exception("Links");
+            Find<TextBox>("Query").Text="sample";
+            if(Find<StackPanel>("Clips").Children.Count!=0) throw new Exception("Search");
+            FilterClips("Code");
+            if(Find<StackPanel>("Clips").Children.Count!=1) throw new Exception("Code");
+            ClearHistory();
+            Console.WriteLine("Hover, pin, drag, history filters OK");
             Console.WriteLine("Motion OK");
             win.Close();
         } else new Application().Run(win);

@@ -8,6 +8,13 @@ class Logic {
         Items.Insert(0,s);
         if(Items.Count>10) Items.RemoveAt(10);
     }
+    public static string Kind(string value){
+        Uri uri;
+        string s=value.Trim();
+        if(Uri.TryCreate(s,UriKind.Absolute,out uri) && (uri.Scheme=="https" || uri.Scheme=="http")) return "Links";
+        if(System.Text.RegularExpressions.Regex.IsMatch(s,@"^(var |const |let |def |class |function |import |using |public |SELECT |<!DOCTYPE|<\w+[^>]*>|\{|\[\{)|=>|;\s*$")) return "Code";
+        return "Text";
+    }
     public static long Seek(long start,long end,double ratio){
         return start+(long)((end-start)*Math.Max(0,Math.Min(1,ratio)));
     }

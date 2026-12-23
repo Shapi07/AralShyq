@@ -73,6 +73,7 @@ partial class Dock {
             if(testing) Console.WriteLine(session==null?"Media API OK, idle":"Session available");
             var cover=Find<ImageBrush>("Cover");
             if(session==null){
+                AnimatePulse(false);
                 bar.Opacity=0;
                 bar.IsHitTestVisible=false;
                 bar.Height=12;
@@ -85,6 +86,7 @@ partial class Dock {
                 return;
             }
             var playing=session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            AnimatePulse(playing);
             Find<Button>("Play").Content=playing ? "\uE769" : "\uE768";
             var line=session.GetTimelineProperties();
             double length=(line.EndTime-line.StartTime).TotalSeconds;

@@ -14,7 +14,7 @@
        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#375355"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#273D40"/></Trigger>
        <Trigger Property="IsPressed" Value="True">
         <Trigger.EnterActions><BeginStoryboard><Storyboard>
          <DoubleAnimation Storyboard.TargetName="Tile" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To=".92" Duration="0:0:0.07"/>
@@ -44,19 +44,26 @@
        </ControlTemplate>
       </Setter.Value></Setter></Style>
  </Window.Resources>
- <Border Background="#0C0F14" BorderBrush="#363841" BorderThickness="1" CornerRadius="21" Padding="5">
+ <Border Name="Shell" ClipToBounds="True" Background="#090C11" BorderBrush="#344047" BorderThickness="1" CornerRadius="21" Padding="5">
   <StackPanel>
-   <Button Name="Toggle" Height="30" Margin="0" Background="Transparent" ToolTip="Открыть или свернуть • Shift + перетаскивание">
+   <Button Name="Toggle" Height="30" Margin="0" Background="Transparent" ToolTipService.InitialShowDelay="1800" ToolTip="Нажмите для закрепления • Колесо — громкость • Shift — перемещение">
     <StackPanel Orientation="Horizontal">
-     <Path Stroke="#71F1CA" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M1 7 V12 M6 3 V16 M11 0 V19 M16 5 V14 M21 7 V12" VerticalAlignment="Center"/>
+     <StackPanel Name="Pulse" Orientation="Horizontal" Height="22" VerticalAlignment="Center">
+      <Border Width="3" Height="7" Margin="1" CornerRadius="1.5" Background="#60D5BB"/>
+      <Border Width="3" Height="14" Margin="1" CornerRadius="1.5" Background="#6FEACC"/>
+      <Border Width="3" Height="20" Margin="1" CornerRadius="1.5" Background="#A3FFE5"/>
+      <Border Width="3" Height="12" Margin="1" CornerRadius="1.5" Background="#6FEACC"/>
+      <Border Width="3" Height="6" Margin="1" CornerRadius="1.5" Background="#60D5BB"/>
+     </StackPanel>
      <TextBlock Name="Clock" Margin="14,0" FontWeight="SemiBold" FontSize="16"/>
      <TextBlock Name="Power" Foreground="#71F1CA" VerticalAlignment="Center"/>
+     <Border Name="LockMark" Visibility="Collapsed" Background="#193D38" Margin="12,0,0,0" Padding="8,2" CornerRadius="9" VerticalAlignment="Center"><TextBlock FontSize="11" Foreground="#97F9DA">Закреплено</TextBlock></Border>
     </StackPanel>
    </Button>
    <ScrollViewer Name="Viewport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Name="Body" RenderTransformOrigin="0.5,0" Width="352" Margin="9,7,9,6" Visibility="Collapsed">
     <StackPanel.RenderTransform><ScaleTransform/></StackPanel.RenderTransform>
-    <Border CornerRadius="17" Padding="12">
+    <Border CornerRadius="19" Padding="12" BorderThickness="1" BorderBrush="#324447">
      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#203937" Offset="0"/><GradientStop Color="#1C232B" Offset=".68"/><GradientStop Color="#202431" Offset="1"/></LinearGradientBrush></Border.Background>
      <StackPanel>
       <Grid>
@@ -131,8 +138,22 @@
       <CheckBox Name="Shake" Foreground="#D0DBE2" VerticalAlignment="Center">Встряхивание мыши</CheckBox>
      </DockPanel>
      <TextBlock Foreground="#8DEBCE" HorizontalAlignment="Center" Text="Перетащите папку или .exe на панель"/>
-     <TextBlock Name="Hint" Text="Ctrl + Alt + D  ·  раскрыть или свернуть" HorizontalAlignment="Center" Foreground="#AFB7C4" Margin="4,7"/>
+     <CheckBox Name="Hover" IsChecked="True" Margin="12,8" Foreground="#D0DBE2">Раскрывать при наведении</CheckBox>
+     <TextBlock Name="Hint" Text="Ctrl + Alt + D  ·  Колесо над часами — громкость" HorizontalAlignment="Center" Foreground="#AFB7C4" Margin="4,7" FontSize="12"/>
     </StackPanel></Border>
+    <StackPanel Name="SearchTools" Visibility="Collapsed">
+     <DockPanel Margin="6,6">
+      <Button Name="ClearClips" DockPanel.Dock="Right" Height="30" ToolTip="Очистить историю PulseDock" Foreground="#E3BAC2">Очистить</Button>
+      <Border CornerRadius="10" Padding="9,5" Background="#202632" Margin="0,3,4,3">
+       <DockPanel>
+        <TextBlock FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#71F1CA">&#xE721;</TextBlock>
+        <TextBox Name="Query" Background="Transparent" CaretBrush="White" Foreground="White" BorderThickness="0" ToolTip="Поиск по истории"/>
+       </DockPanel>
+      </Border>
+     </DockPanel>
+     <UniformGrid Rows="1"><Button Name="All" Background="#254F46">Все</Button><Button Name="Text">Текст</Button><Button Name="Links">Ссылки</Button><Button Name="Code">Код</Button></UniformGrid>
+     <TextBlock Name="Empty" Margin="6" HorizontalAlignment="Center" Foreground="#A4B3C4">История пуста</TextBlock>
+    </StackPanel>
     <UniformGrid Name="Pictures" Rows="1"/>
     <ScrollViewer MaxHeight="145" VerticalScrollBarVisibility="Auto"><StackPanel Name="Clips"/></ScrollViewer>
    </StackPanel>

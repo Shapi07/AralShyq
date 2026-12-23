@@ -32,41 +32,57 @@ partial class Dock {
         Center();
     }
     bool closing, motionTest;
+    int transition;
     void TogglePanel(){
+        hoverDelay.Stop();
         var body=Find<StackPanel>("Body");
-        bool open=closing || !body.IsVisible;
+        var view=Find<ScrollViewer>("Viewport");
+        bool open=!Expanded;
+        int id=++transition;
+        temporary=false;
+        manualClose=!open && inside;
         closing=!open;
+        if(!open) AnimatePulse(false);
+        double width=view.ActualWidth;
+        double height=view.ActualHeight;
+        double opacity=body.IsVisible?body.Opacity:0;
         if(open){
-            Find<ScrollViewer>("Viewport").MaxHeight=Math.Max(150,WorkArea().Height-65);
             body.Visibility=Visibility.Visible;
             if(!testing) UpdateMedia();
         }
-        if(!motionTest && (testing || !SystemParameters.ClientAreaAnimation)){
-            body.Visibility=open?Visibility.Visible:Visibility.Collapsed;
+        Mark();
+        double limit=Math.Max(150,WorkArea().Height-65);
+        view.MaxHeight=limit;
+        view.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;
+        body.Measure(new Size(370,double.PositiveInfinity));
+        double full=Math.Min(body.DesiredSize.Height,limit);
+        var header=Find<Button>("Toggle");
+        header.Measure(new Size(double.PositiveInfinity,30));
+        double small=header.DesiredSize.Width;
+        Action finish=delegate {
+            if(transition!=id) return;
+            if(!open) body.Visibility=Visibility.Collapsed;
             closing=false;
-            return;
-        }
-        Find<ScrollViewer>("Viewport").VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;
-        body.BeginAnimation(FrameworkElement.MaxHeightProperty,null);
-        body.Measure(new Size(352,double.PositiveInfinity));
-        double height=body.DesiredSize.Height;
-        var duration=TimeSpan.FromMilliseconds(open?245:155);
-        var ease=new CubicEase{EasingMode=open?EasingMode.EaseOut:EasingMode.EaseIn};
-        var reveal=new DoubleAnimation(open?0:height,open?height:0,duration){EasingFunction=ease,FillBehavior=FillBehavior.Stop};
-        body.BeginAnimation(FrameworkElement.MaxHeightProperty,reveal);
-        var fade=new DoubleAnimation(open?0:1,open?1:0,duration){EasingFunction=ease};
-        if(open) fade.Completed+=delegate { Find<ScrollViewer>("Viewport").VerticalScrollBarVisibility=ScrollBarVisibility.Auto; };
-        if(!open) fade.Completed+=delegate {
-            if(!closing) return;
-            body.Visibility=Visibility.Collapsed;
-            closing=false;
+            view.BeginAnimation(FrameworkElement.WidthProperty,null);
+            view.BeginAnimation(FrameworkElement.HeightProperty,null);
+            view.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+            body.BeginAnimation(UIElement.OpacityProperty,null);
+            body.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty,null);
+            body.RenderTransform.BeginAnimation(ScaleTransform.ScaleXProperty,null);
         };
-        body.BeginAnimation(UIElement.OpacityProperty,fade);
-        var size=new DoubleAnimation(open?.88:1,open?1:.88,duration){EasingFunction=ease};
+        if(!motionTest && (testing || !SystemParameters.ClientAreaAnimation)){ finish(); return; }
+        var time=TimeSpan.FromMilliseconds(open?320:235);
+        var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
+        var curve=new SineEase{EasingMode=EasingMode.EaseInOut};
+        var reveal=new DoubleAnimation(height,open?full:0,time){EasingFunction=open?(IEasingFunction)ease:curve};
+        reveal.Completed+=delegate {finish();};
+        view.BeginAnimation(FrameworkElement.HeightProperty,reveal);
+        view.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(Math.Max(small,width),open?370:small,time){EasingFunction=open?(IEasingFunction)ease:curve});
+        body.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(opacity,open?1:0,time){EasingFunction=curve});
+        var size=new DoubleAnimation(.94+.06*opacity,open?1:.94,time){EasingFunction=ease};
         body.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty,size);
         body.RenderTransform.BeginAnimation(ScaleTransform.ScaleXProperty,size);
     }
-
     readonly List<string> pins=new List<string>();
     readonly string pinFile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PulseDock","pins.txt");
     void SavePins(){
@@ -110,6 +126,7 @@ partial class Dock {
             };
             row.Children.Insert(0,b);
             if(row.Children.Count>3) row.Children.RemoveAt(3);
+            DrawHistory();
         }catch(NotSupportedException){Message("Формат изображения не поддерживается");}
         catch(ArgumentException){Message("Не удалось прочитать изображение");}
     }

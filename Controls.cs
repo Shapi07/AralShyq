@@ -88,7 +88,7 @@ partial class Dock {
     IntPtr KeyMessage(IntPtr hwnd,int msg,IntPtr id,IntPtr data,ref bool handled){
         if(msg==0x312 && id.ToInt32()==1){
             handled=true;
-            Find<Button>("Toggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            TogglePanel();
         }
         return IntPtr.Zero;
     }
