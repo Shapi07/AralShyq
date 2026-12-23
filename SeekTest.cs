@@ -10,7 +10,7 @@ partial class Dock {
         try { ProbePlayback().GetAwaiter().GetResult(); return 0; }
         catch(Exception ex){Console.Error.WriteLine(ex); return 1;}
     }
-    static void VerifyMini(string expected){
+    static void VerifyMini(string expected,Action change){
         Exception failure=null;
         var ui=new System.Threading.Thread(()=>{
             try{
@@ -22,9 +22,26 @@ partial class Dock {
                         dock.win.UpdateLayout();
                         dock.Preview("preview-cover.png");
                         title.Text=expected;
+                        var previous=dock.ShellColor();
+                        change();
+                        var frame=new System.Windows.Threading.DispatcherFrame();
+                        var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(300)};
+                        int count=0;
+                        timer.Tick+=delegate {
+                            if(++count>16){ frame.Continue=false; return; }
+                            if(title.Text==expected+"B" && !dock.loading){
+                                if(dock.ShellColor().G>dock.ShellColor().B && dock.ShellColor()!=previous)
+                                    frame.Continue=false;
+                            }else if(!dock.loading) dock.UpdateMedia();
+                        };
+                        timer.Start();
+                        System.Windows.Threading.Dispatcher.PushFrame(frame);
+                        timer.Stop();
+                        if(count>16) throw new Exception("Track change timeout");
+                        Console.WriteLine("Live session changed title, cover and tint");
                     }
                 });
-                if(!dock.playingNow || !dock.miniVisible || dock.Find<System.Windows.Controls.TextBlock>("MiniTitle").Text!=expected)
+                if(!dock.playingNow || !dock.miniVisible || dock.Find<System.Windows.Controls.TextBlock>("MiniTitle").Text!=expected+"B")
                     throw new Exception("Unexpected mini title");
                 if(dock.Find<System.Windows.Media.ImageBrush>("MiniCover").ImageSource==null)
                     throw new Exception("No mini artwork");
@@ -40,12 +57,16 @@ partial class Dock {
         string name="PulseTest"+Guid.NewGuid().ToString("N");
         string file=Path.Combine(Path.GetTempPath(),name+".wav");
         string art=Path.ChangeExtension(file,".png");
+        string second=Path.ChangeExtension(file,".green.png");
         try {
             using(var bitmap=new System.Drawing.Bitmap(128,128))
             using(var g=System.Drawing.Graphics.FromImage(bitmap)){
                 g.Clear(System.Drawing.Color.MidnightBlue);
                 g.FillEllipse(System.Drawing.Brushes.Coral,20,12,88,88);
                 bitmap.Save(art,System.Drawing.Imaging.ImageFormat.Png);
+                g.Clear(System.Drawing.Color.SeaGreen);
+                g.FillEllipse(System.Drawing.Brushes.LightGreen,30,30,68,68);
+                bitmap.Save(second,System.Drawing.Imaging.ImageFormat.Png);
             }
             using(var w=new BinaryWriter(File.Create(file))){
                 w.Write("RIFF".ToCharArray()); w.Write(960036);
@@ -73,7 +94,12 @@ partial class Dock {
                     if(s==null || (await Read(s.TryGetMediaPropertiesAsync())).Title!=name) continue;
                     var line=s.GetTimelineProperties();
                     if(line.EndTime.TotalSeconds<59) continue;
-                    VerifyMini(name);
+                    var next=await Read(Windows.Storage.StorageFile.GetFileFromPathAsync(second));
+                    VerifyMini(name,delegate {
+                        props.MusicProperties.Title=name+"B";
+                        props.Thumbnail=Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(next);
+                        item.ApplyDisplayProperties(props);
+                    });
                     Console.WriteLine("Seek enabled: "+s.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled);
                     foreach(double ratio in new[]{.75,.25}){
                         if(!await SeekTo(s,ratio)) throw new Exception("Rejected");
@@ -86,7 +112,7 @@ partial class Dock {
                 }
                 throw new Exception("No matching test session: "+player.PlaybackSession.PlaybackState);
             }
-        } finally { File.Delete(file); File.Delete(art); }
+        } finally { File.Delete(file); File.Delete(art); File.Delete(second); }
     }
 }
 class SeekRunner { [STAThread] static int Main(){ return Dock.SeekTest(); } }

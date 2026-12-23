@@ -58,7 +58,7 @@
        </Rectangle>
        <StackPanel Name="MiniLabels" Margin="39,0,9,0" VerticalAlignment="Center">
         <TextBlock Name="MiniTitle" FontWeight="SemiBold" FontSize="13" LineHeight="16" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis"/>
-        <TextBlock Name="MiniArtist" FontSize="11" Foreground="#A1B7BD" LineHeight="14" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Name="MiniArtist" FontSize="11" Foreground="#CFD8E4" LineHeight="14" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis"/>
        </StackPanel>
       </Grid>
      </Grid>
@@ -77,17 +77,17 @@
    <ScrollViewer Name="Viewport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Name="Body" RenderTransformOrigin="0.5,0" Width="352" Margin="9,7,9,6" Visibility="Collapsed">
     <StackPanel.RenderTransform><ScaleTransform/></StackPanel.RenderTransform>
-    <Border CornerRadius="19" Padding="12" BorderThickness="1" BorderBrush="#324447">
+    <Border Name="MusicCard" CornerRadius="19" Padding="12" BorderThickness="1" BorderBrush="#324447">
      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#203937" Offset="0"/><GradientStop Color="#1C232B" Offset=".68"/><GradientStop Color="#202431" Offset="1"/></LinearGradientBrush></Border.Background>
      <StackPanel>
       <Grid>
        <Border HorizontalAlignment="Left" Width="54" Height="54" CornerRadius="12" Background="#193F3C">
         <Grid>
-         <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="24" Foreground="#71F1CA" HorizontalAlignment="Center" VerticalAlignment="Center">&#xE8D6;</TextBlock>
-         <Rectangle RadiusX="12" RadiusY="12"><Rectangle.Fill><ImageBrush x:Name="Cover" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Stretch="UniformToFill"/></Rectangle.Fill></Rectangle>
+         <TextBlock Name="FullNote" FontFamily="Segoe MDL2 Assets" FontSize="24" Foreground="#71F1CA" HorizontalAlignment="Center" VerticalAlignment="Center">&#xE8D6;</TextBlock>
+         <Rectangle Name="FullArt" RadiusX="12" RadiusY="12"><Rectangle.Fill><ImageBrush x:Name="Cover" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Stretch="UniformToFill"/></Rectangle.Fill></Rectangle>
         </Grid>
        </Border>
-       <StackPanel Margin="68,0,0,0" VerticalAlignment="Center">
+       <StackPanel Name="FullLabels" Margin="68,0,0,0" VerticalAlignment="Center">
         <TextBlock Name="Track" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Сейчас тихо"/>
         <TextBlock Name="Artist" Foreground="#B5BEC9" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Text="Запустите музыку или видео"/>
        </StackPanel>

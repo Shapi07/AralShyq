@@ -80,28 +80,27 @@ partial class Dock {
             if(manager==null) manager=await Read(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
             var session=manager.GetCurrentSession();
             var bar=Find<Grid>("SeekBar");
-            Find<System.Windows.Shapes.Path>("Wave").Visibility=session==null?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
+
             seekSession=null;
             bar.Cursor=null;
             Find<Grid>("Times").Visibility=System.Windows.Visibility.Collapsed;
             if(testing) Console.WriteLine(session==null?"Media API OK, idle":"Session available");
-            var cover=Find<ImageBrush>("Cover");
+
             if(session==null){
-                ShowMini(false,"","",null);
+                Present(false,"Сейчас тихо","Запустите музыку или видео",null);
                 bar.Opacity=0;
                 bar.IsHitTestVisible=false;
                 bar.Height=12;
                 lastTrack=null;
-                cover.ImageSource=null;
+
                 Find<TextBlock>("Track").ToolTip=null;
-                Find<TextBlock>("Track").Text="Сейчас тихо";
-                Find<TextBlock>("Artist").Text="Запустите музыку или видео";
+
                 Find<Button>("Play").Content="\uE768";
                 Find<Border>("Progress").Width=0;
                 return;
             }
             var playing=session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-            if(!playing) ShowMini(false,"","",null);
+
             Find<Button>("Play").Content=playing ? "\uE769" : "\uE768";
             var line=session.GetTimelineProperties();
             double length=(line.EndTime-line.StartTime).TotalSeconds;
@@ -124,36 +123,50 @@ partial class Dock {
             }
             if(!dragging) PreviewSeek(length>0 ? bar.ActualWidth*position/length : 0);
             var data=await Read(session.TryGetMediaPropertiesAsync());
-            Find<TextBlock>("Track").Text=string.IsNullOrWhiteSpace(data.Title) ? "Медиаплеер" : data.Title;
-            Find<TextBlock>("Track").ToolTip=data.Title;
-            Find<TextBlock>("Artist").Text=string.IsNullOrWhiteSpace(data.Artist) ? (playing?"Воспроизведение":"На паузе") : data.Artist;
             if(testing) Console.WriteLine("Metadata OK");
             string key=session.SourceAppUserModelId+"\n"+data.Title+"\n"+data.Artist;
-            if(lastTrack!=key){
-                cover.ImageSource=null;
-                lastTrack=key;
-                retryCover=DateTime.MinValue;
-            }
-            string title=string.IsNullOrWhiteSpace(data.Title)?"Медиаплеер":data.Title;
-            ShowMini(playing,title,data.Artist??"",cover.ImageSource);
-            if(cover.ImageSource!=null || DateTime.UtcNow<retryCover) return;
-            retryCover=DateTime.UtcNow.AddSeconds(3);
-            if(data.Thumbnail==null) return;
-            using(var stream=await Read(data.Thumbnail.OpenReadAsync())){
-                if(stream.Size==0 || stream.Size>5242880) return;
-                using(var reader=new Windows.Storage.Streams.DataReader(stream)){
-                    var bytes=new byte[await Read(reader.LoadAsync((uint)stream.Size))];
-                    reader.ReadBytes(bytes);
-                    var image=await Task.Run(()=>DecodeCover(bytes));
-                    cover.ImageSource=image;
-                    ShowMini(playing,title,data.Artist??"",image);
-                    if(testing) Console.WriteLine("Cover decoded");
+            bool changed=lastTrack!=key;
+            var image=changed?null:displayed;
+            Color? color=changed?null:swatch;
+            if(changed || (image==null && DateTime.UtcNow>=retryCover)){
+                retryCover=DateTime.UtcNow.AddSeconds(3);
+                try {
+                    if(data.Thumbnail!=null){
+                        using(var stream=await Read(data.Thumbnail.OpenReadAsync())){
+                            if(stream.Size>0 && stream.Size<=5242880){
+                                using(var reader=new Windows.Storage.Streams.DataReader(stream)){
+                                    var bytes=new byte[await Read(reader.LoadAsync((uint)stream.Size))];
+                                    reader.ReadBytes(bytes);
+                                    var result=await Task.Run(()=>{
+                                        var decoded=DecodeCover(bytes);
+                                        return Tuple.Create(decoded,Swatch(decoded));
+                                    });
+                                    image=result.Item1;
+                                    color=result.Item2;
+                                    if(testing) Console.WriteLine("Cover decoded");
+                                }
+                            }
+                        }
+                    }
+                }catch(Exception artError){
+                    System.Diagnostics.Debug.WriteLine(artError);
+                    if(testing) Console.Error.WriteLine(artError.Message);
+                }
+                // Skip a late thumbnail when the player already advanced.
+                if(image!=null){
+                    var latest=await Read(session.TryGetMediaPropertiesAsync());
+                    var current=manager.GetCurrentSession();
+                    if(current==null || latest.Title!=data.Title || latest.Artist!=data.Artist ||
+                       current.SourceAppUserModelId!=session.SourceAppUserModelId) return;
                 }
             }
+            lastTrack=key;
+            Present(playing,string.IsNullOrWhiteSpace(data.Title)?"Медиаплеер":data.Title,data.Artist??"",image,color);
         } catch(Exception ex){
             nextAttempt=DateTime.UtcNow.AddSeconds(3);
             if(manager==null || ex is System.Runtime.InteropServices.COMException){
-                ShowMini(false,"","",null);
+                Present(false,"Сейчас тихо","Запустите музыку или видео",null);
+                lastTrack=null;
                 manager=null;
             }
             if(testing){ Console.Error.WriteLine(ex); Environment.ExitCode=2; }

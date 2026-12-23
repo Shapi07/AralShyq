@@ -74,24 +74,8 @@ partial class Dock {
         AnimatePulse(playing);
         ResizeMini();
         if(!playing) return;
-        var name=Find<TextBlock>("MiniTitle");
-        var by=Find<TextBlock>("MiniArtist");
-        title=title.Replace('\n',' ').Replace('\r',' ').Trim();
-        artist=artist.Replace('\n',' ').Replace('\r',' ').Trim();
-        if(name.Text!=title || by.Text!=artist){
-            name.Text=title;
-            by.Text=artist;
-            by.Visibility=artist.Length==0?Visibility.Collapsed:Visibility.Visible;
-            Find<Grid>("Mini").ToolTip=artist.Length==0?title:title+" · "+artist;
-            if(SystemParameters.ClientAreaAnimation)
-                Find<StackPanel>("MiniLabels").BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.2,1,TimeSpan.FromMilliseconds(215)));
-        }
-        var brush=Find<ImageBrush>("MiniCover");
-        if(brush.ImageSource==source) return;
-        brush.ImageSource=source;
-        Find<TextBlock>("MiniNote").Visibility=source==null?Visibility.Visible:Visibility.Hidden;
-        if(source!=null && SystemParameters.ClientAreaAnimation)
-            Find<System.Windows.Shapes.Rectangle>("MiniArt").BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(200)));
+        Labels(true,title.Replace('\n',' ').Replace('\r',' ').Trim(),artist.Replace('\n',' ').Replace('\r',' ').Trim());
+        Art(true,source as System.Windows.Media.Imaging.BitmapSource);
     }
     bool animated;
     void AnimatePulse(bool playing){

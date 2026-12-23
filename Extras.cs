@@ -51,6 +51,7 @@ partial class Dock {
             if(!testing) UpdateMedia();
         }
         ResizeMini();
+        Theme(playingNow || open ? swatch:null);
         Mark();
         double limit=Math.Max(150,WorkArea().Height-65);
         view.MaxHeight=limit;

@@ -156,7 +156,7 @@ partial class Dock {
                 System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
                 UpdateMedia();
                 int settle=0;
-                wait.Tick+=delegate { if(!loading && ++settle>=4) frame.Continue=false; };
+                wait.Tick+=delegate { if(!loading && ++settle>=7) frame.Continue=false; };
                 wait.Start();
                 Dispatcher.PushFrame(frame);
                 wait.Stop();
@@ -266,6 +266,48 @@ partial class Dock {
             Preview("preview-mini.png");
             if(win.ActualWidth<=small || Expanded || Find<TextBlock>("MiniTitle").Text!="Ночной рейс") throw new Exception("Mini playback");
             double musicWidth=win.ActualWidth;
+            var warm=SampleArt(0xFF752F,0x551639);
+            var cool=SampleArt(0x36B4FF,0x20237C);
+            Present(true,"Медный закат","Тёплый берег",warm);
+            pump(650);
+
+            var sunset=ShellColor();
+            if(sunset.R<=sunset.B) throw new Exception("Warm cover");
+            Preview("preview-warm.png");
+            previous=worst=0;
+            frames=0;
+            clock.Restart();
+            System.Windows.Media.CompositionTarget.Rendering+=sample;
+            Present(true,"Полярное сияние","Северный ветер",cool);
+            pump(165);
+            var mid=ShellColor();
+            if(SystemParameters.ClientAreaAnimation && (mid==sunset || Find<StackPanel>("MiniLabels").Opacity>=1))
+                throw new Exception("Missing transition");
+            pump(480);
+            System.Windows.Media.CompositionTarget.Rendering-=sample;
+            Console.WriteLine("Track change: {0} callbacks in {1:0} ms, max gap {2:0.0} ms",frames,clock.Elapsed.TotalMilliseconds,worst);
+            if(ShellColor().B<=ShellColor().R || Math.Abs(win.ActualWidth-musicWidth)>1) throw new Exception("Cool cover");
+            Preview("preview-cool.png");
+            Find<StackPanel>("Placement").Visibility=Visibility.Collapsed;
+            TogglePanel();
+            pump(420);
+            Present(true,"Медный закат","Тёплый берег",warm);
+            pump(660);
+            if(Find<TextBlock>("Track").Text!="Медный закат" || Find<System.Windows.Media.ImageBrush>("Cover").ImageSource!=warm) throw new Exception("Expanded art");
+            Preview("preview-player.png");
+            TogglePanel();
+            pump(395);
+            Present(true,"Первый","",warm);
+            pump(70);
+            Present(true,"Второй","",cool);
+            pump(70);
+            Present(true,"Третий","",warm);
+            pump(650);
+            if(Find<TextBlock>("MiniTitle").Text!="Третий" || ShellColor()!=sunset) throw new Exception("Rapid change");
+            Present(true,"Без обложки","",null);
+            pump(650);
+            if(Find<System.Windows.Media.ImageBrush>("MiniCover").ImageSource!=null || ShellColor()==sunset)
+                throw new Exception("Fallback");
             ShowMini(true,new string('Я',190),"",null);
             pump(340);
             if(Math.Abs(win.ActualWidth-musicWidth)>1) throw new Exception("Long title resize");
