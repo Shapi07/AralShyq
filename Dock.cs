@@ -10,7 +10,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("AralShyq")]
 [assembly: AssemblyProduct("AralShyq")]
-[assembly: AssemblyFileVersion("0.11.0.0")]
+[assembly: AssemblyFileVersion("0.12.0.0")]
 
 partial class Dock {
     bool testing;
@@ -150,6 +150,7 @@ partial class Dock {
         SetupPlayer();
         SetupExtras();
         SetupIsland();
+        SetupTray();
         win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape && Expanded){ if(Find<Border>("PlayerPicker").IsVisible) ClosePicker(); else TogglePanel(); }};
         var check=Find<CheckBox>("History");
         check.Checked+=delegate { sequence=GetClipboardSequenceNumber(); Find<StackPanel>("SearchTools").Visibility=Visibility.Visible; DrawHistory(); };
@@ -180,6 +181,7 @@ partial class Dock {
             }
             if(win.Icon==null || Find<Button>("MusicTab")==null) throw new Exception("Brand and navigation");
             if(Find<Slider>("Volume")==null || Find<Button>("ChoosePlayer")==null) throw new Exception("Player controls missing");
+            if(Find<StackPanel>("FullStrip")==null) throw new Exception("Expanded title strip missing");
             double small=win.ActualWidth;
             for(int i=0;i<2;i++){
                 Find<Button>("Toggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -407,6 +409,18 @@ partial class Dock {
             if(Find<TextBlock>("Percent").Text!="73%") throw new Exception("Volume binding");
             pump(60);
             Preview("preview-open.png");
+            var fullStrip=Find<StackPanel>("FullStrip");
+            pump(1600);
+            if(SystemParameters.ClientAreaAnimation && fullStrip.RenderTransform.Value.OffsetX>=-3) throw new Exception("Expanded title did not scroll");
+            ShowSection(false);
+            pump(350);
+            if(fullStrip.RenderTransform.Value.OffsetX!=0) throw new Exception("Hidden title still moving");
+            ShowSection(true);
+            pump(350);
+            Labels(false,"Арал","AralShyq");
+            pump(340);
+            if(Find<TextBlock>("FullRepeat").IsVisible || fullStrip.RenderTransform.Value.OffsetX!=0) throw new Exception("Short title should be stationary");
+            Console.WriteLine("Expanded marquee, short title and tabs OK");
             OpenPicker();
             pump(220);
             if(Find<StackPanel>("Players").Children.Count<1) throw new Exception("Player chooser");
@@ -458,7 +472,17 @@ partial class Dock {
             for(int attempt=0;attempt<15 && (Expanded || closing || shell.ActualHeight>42);attempt++) pump(80);
             if(Expanded || closing || shell.ActualHeight>42) throw new Exception("Notch idle, height="+shell.ActualHeight);
             Console.WriteLine("Idle notch and reverse on re-entry OK");
-            Console.WriteLine("Motion OK");
+            tray.ContextMenuStrip.Items[0].PerformClick();
+            pump(450);
+            if(!Expanded || !Find<Border>("MusicCard").IsVisible) throw new Exception("Tray music");
+            tray.ContextMenuStrip.Items[1].PerformClick();
+            if(!Find<StackPanel>("ToolsPane").IsVisible) throw new Exception("Tray tools");
+            ToggleVisibility();
+            if(win.IsVisible) throw new Exception("Tray hide");
+            pump(400);
+            ToggleVisibility();
+            if(!win.IsVisible) throw new Exception("Tray show");
+            Console.WriteLine("Tray commands and motion OK");
             win.Close();
         } else new Application().Run(win);
     }

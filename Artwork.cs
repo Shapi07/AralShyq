@@ -134,7 +134,7 @@ partial class Dock {
             Slide(labels,10,0,320);
         }
         name.Text=title;
-        if(mini) ScrollTitle();
+        ScrollTitle(mini);
         by.Text=artist;
         by.Visibility=artist.Length==0?Visibility.Collapsed:Visibility.Visible;
         name.ToolTip=artist.Length==0?title:title+" · "+artist;

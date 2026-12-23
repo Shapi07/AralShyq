@@ -11,6 +11,29 @@ partial class Dock {
     Session manual,visibleSession;
     int selectionVersion,manualIndex;
     string manualId;
+    string preferenceFile;
+    void LoadPlayer(){
+        if(preferenceFile==null) return;
+        try{
+            if(!System.IO.File.Exists(preferenceFile)) return;
+            var lines=System.IO.File.ReadAllLines(preferenceFile);
+            int index;
+            if(lines.Length==2 && !string.IsNullOrWhiteSpace(lines[0]) && int.TryParse(lines[1],out index) && index>=0){
+                manualId=lines[0];
+                manualIndex=index;
+            }
+        }catch(System.IO.IOException){}
+        catch(UnauthorizedAccessException){}
+    }
+    void SavePlayer(){
+        if(preferenceFile==null) return;
+        try{
+            if(manualId==null){ System.IO.File.Delete(preferenceFile); return; }
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(preferenceFile));
+            System.IO.File.WriteAllLines(preferenceFile,new[]{manualId,manualIndex.ToString()});
+        }catch(System.IO.IOException){ Message("Не удалось сохранить плеер"); }
+        catch(UnauthorizedAccessException){ Message("Нет доступа к настройкам"); }
+    }
     static string PlayerLabel(Session s){
         if(s==null) return "Авто";
         string id=s.SourceAppUserModelId;
@@ -31,6 +54,7 @@ partial class Dock {
         manual=target;
         manualId=target==null?null:target.SourceAppUserModelId;
         manualIndex=index;
+        SavePlayer();
         selectionVersion++;
         seekSession=visibleSession=null;
         lastTrack=seekApp=null;
@@ -45,7 +69,7 @@ partial class Dock {
         row.Children.Add(title);
         if(target!=null) row.Children.Add(detail);
         var button=new Button{Content=row,Height=target==null?33:45};
-        if(target==null?manual==null:manual!=null && target.SourceAppUserModelId==manualId && manualIndex==index){
+        if(target==null?manualId==null:manual!=null && target.SourceAppUserModelId==manualId && manualIndex==index){
             button.Background=new SolidColorBrush(RGB(0x234740));
             title.Text="✓  "+title.Text;
         }
@@ -64,6 +88,7 @@ partial class Dock {
         var items=Find<StackPanel>("Players");
         items.Children.Clear();
         AddPlayer(null);
+        if(manualId!=null && manual==null) items.Children.Add(new TextBlock{Text="Авто до возвращения выбранного плеера",FontSize=11,Foreground=Brushes.LightGray,Margin=new Thickness(6,1,0,5)});
         try{
             var indices=new System.Collections.Generic.Dictionary<string,int>();
             if(manager!=null) foreach(var session in manager.GetSessions()){
@@ -122,6 +147,8 @@ partial class Dock {
         return Math.Round(Math.Max(0,Math.Min(100,100*(x-8)/Math.Max(1,width-16))));
     }
     void SetupPlayer(){
+        if(!testing) preferenceFile=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AralShyq","player.txt");
+        LoadPlayer();
         Find<Button>("ChoosePlayer").Click+=delegate { OpenPicker(); };
         Find<Button>("ClosePicker").Click+=delegate {ClosePicker();};
         Find<Button>("Mute").Click+=delegate {SyncVolume(null,true);};

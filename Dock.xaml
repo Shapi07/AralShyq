@@ -123,7 +123,12 @@
         </Button>
         <Grid>
          <StackPanel Name="FullLabels" VerticalAlignment="Center">
-          <TextBlock Name="Track" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Сейчас тихо"/>
+          <Canvas Name="FullWindow" ClipToBounds="True" Height="25">
+           <StackPanel Name="FullStrip" Orientation="Horizontal">
+            <TextBlock Name="Track" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Сейчас тихо"/>
+            <TextBlock Name="FullRepeat" FontSize="17" FontWeight="SemiBold" Margin="32,0,0,0" Visibility="Collapsed"/>
+           </StackPanel>
+          </Canvas>
           <TextBlock Name="Artist" FontSize="13" Foreground="#C4CED7" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Text="Запустите музыку или видео"/>
          </StackPanel>
         </Grid>

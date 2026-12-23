@@ -105,14 +105,14 @@ partial class Dock {
         }
     }
     GlobalSystemMediaTransportControlsSession SelectedSession(){
-        if(manual!=null){
+        if(manualId!=null){
             int index=0;
             foreach(var item in manager.GetSessions()){
                 if(item.SourceAppUserModelId!=manualId) continue;
                 if(index++==manualIndex) return manual=item;
             }
+            if(manual!=null) Message("Плеер закрыт · временно включён авто");
             manual=null;
-            Message("Плеер закрыт · выбран автоматический режим");
         }
         return manager.GetCurrentSession();
     }

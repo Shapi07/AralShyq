@@ -11,11 +11,12 @@ partial class Dock {
         catch(Exception ex){Console.Error.WriteLine(ex); return 1;}
     }
 
-    static void VerifyMini(string expected,Action change,GlobalSystemMediaTransportControlsSession pausedSession=null){
+    static string testPreference;
+    static void VerifyMini(string expected,Action change){
         Exception failure=null;
         var ui=new System.Threading.Thread(()=>{
             try{
-                var dock=new Dock{manual=pausedSession,manualId=pausedSession==null?null:pausedSession.SourceAppUserModelId};
+                var dock=new Dock{preferenceFile=testPreference};
                 dock.Run(true,true,delegate {
                     var title=dock.Find<System.Windows.Controls.TextBlock>("MiniTitle");
                     if(change==null){
@@ -68,6 +69,7 @@ partial class Dock {
     static async Task ProbePlayback(){
         string name="PulseTest"+Guid.NewGuid().ToString("N");
         string file=Path.Combine(Path.GetTempPath(),name+".wav");
+        testPreference=Path.ChangeExtension(file,".txt");
         string art=Path.ChangeExtension(file,".png");
         string second=Path.ChangeExtension(file,".green.png");
         try {
@@ -145,14 +147,15 @@ partial class Dock {
                     if(s.GetPlaybackInfo().PlaybackStatus!=GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused) throw new Exception("Player did not pause");
                     var focused=mgr.GetCurrentSession();
                     Console.WriteLine("Paused test still current: "+(focused!=null && (await Read(focused.TryGetMediaPropertiesAsync())).Title==name+"B"));
-                    VerifyMini(name,null,s);
+                    VerifyMini(name,null);
+                    Console.WriteLine("Restored saved player in a new instance");
                     Console.WriteLine("Meter: "+meter.Status+" packets="+meter.Packets);
                     if(!meter.Status.StartsWith("Output") || meter.Packets==0) throw new Exception("Audio meter");
                     return;
                 }
                 throw new Exception("No matching test session: "+player.PlaybackSession.PlaybackState);
             }
-        } finally { File.Delete(file); File.Delete(art); File.Delete(second); }
+        } finally { File.Delete(testPreference); File.Delete(file); File.Delete(art); File.Delete(second); }
     }
 }
 class SeekRunner { [STAThread] static int Main(){ return Dock.SeekTest(); } }

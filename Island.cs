@@ -127,25 +127,26 @@ partial class Dock {
         }
     }
 
-    void ScrollTitle(){
-        var title=Find<TextBlock>("MiniTitle");
-        var repeat=Find<TextBlock>("RepeatTitle");
-        var strip=Find<StackPanel>("TitleStrip");
+    void ScrollTitle(bool mini=true){
+        var title=Find<TextBlock>(mini?"MiniTitle":"Track");
+        var repeat=Find<TextBlock>(mini?"RepeatTitle":"FullRepeat");
+        var strip=Find<StackPanel>(mini?"TitleStrip":"FullStrip");
         var move=new TranslateTransform();
         strip.RenderTransform=move;
         repeat.Visibility=Visibility.Collapsed;
         title.Width=double.NaN;
-        title.Measure(new Size(double.PositiveInfinity,16));
+        title.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
         double length=title.DesiredSize.Width;
-        var window=Find<Canvas>("TitleWindow");
+        var window=Find<Canvas>(mini?"TitleWindow":"FullWindow");
         window.OpacityMask=null;
-        const double viewport=136;
+        double viewport=mini?136:window.ActualWidth;
+        if(viewport<=0) return;
         if(length<=viewport) return;
         if(!SystemParameters.ClientAreaAnimation){
             title.Width=viewport;
             return;
         }
-        if(!miniVisible) return;
+        if(mini?!miniVisible:!window.IsVisible) return;
         var mask=new LinearGradientBrush{MappingMode=BrushMappingMode.Absolute,StartPoint=new Point(0,0),EndPoint=new Point(viewport,0)};
         var leading=new GradientStop(Colors.Black,0);
         mask.GradientStops.Add(leading);
@@ -158,8 +159,8 @@ partial class Dock {
         double travel=length+32;
         var slide=new DoubleAnimationUsingKeyFrames{RepeatBehavior=RepeatBehavior.Forever};
         slide.KeyFrames.Add(new LinearDoubleKeyFrame(0,TimeSpan.FromSeconds(1.2)));
-        slide.KeyFrames.Add(new LinearDoubleKeyFrame(-travel,TimeSpan.FromSeconds(1.2+travel/32)));
-        double cycle=1.2+travel/32;
+        double cycle=1.2+travel/(mini?32:38);
+        slide.KeyFrames.Add(new LinearDoubleKeyFrame(-travel,TimeSpan.FromSeconds(cycle)));
         var shade=new ColorAnimationUsingKeyFrames{RepeatBehavior=RepeatBehavior.Forever};
         shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Black,TimeSpan.FromSeconds(1.2)));
         shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Transparent,TimeSpan.FromSeconds(1.42)));
@@ -203,6 +204,9 @@ partial class Dock {
         shell.Clip=outline;
     }
     void SetupIsland(){
+        var full=Find<Canvas>("FullWindow");
+        full.IsVisibleChanged+=delegate { ScrollTitle(false); };
+        full.SizeChanged+=delegate { ScrollTitle(false); };
         Find<Border>("Shell").SizeChanged+=delegate {ClipNotch();};
         win.MouseEnter+=(s,e)=>{ if(!testing || (motionTest && e.Timestamp==0)) Pointer(true); };
         win.MouseLeave+=(s,e)=>{ if(!testing || (motionTest && e.Timestamp==0)) Pointer(false); };

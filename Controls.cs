@@ -122,7 +122,7 @@ partial class Dock {
     IntPtr KeyMessage(IntPtr hwnd,int msg,IntPtr id,IntPtr data,ref bool handled){
         if(msg==0x312 && id.ToInt32()==1){
             handled=true;
-            TogglePanel();
+            if(win.IsVisible) TogglePanel(); else OpenFromTray(true);
         }
         return IntPtr.Zero;
     }
