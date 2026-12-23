@@ -9,7 +9,7 @@ if ($LASTEXITCODE) { throw 'Tests failed' }
 $gac="$env:windir/Microsoft.NET/assembly/GAC_MSIL"
 $refs+=@("/r:$fx/System.Runtime.WindowsRuntime.dll","/r:$gac/System.Runtime/v4.0_4.0.0.0__b03f5f7f11d50a3a/System.Runtime.dll","/r:$gac/System.Threading.Tasks/v4.0_4.0.0.0__b03f5f7f11d50a3a/System.Threading.Tasks.dll")
 foreach($name in 'Media','Foundation','Storage'){ $refs+="/r:$env:windir/System32/WinMetadata/Windows.$name.winmd" }
-& "$fx\csc.exe" /nologo /codepage:65001 @refs /resource:Dock.xaml /target:winexe /out:AralShyq.next.exe Dock.cs Logic.cs Media.cs Controls.cs Extras.cs Island.cs Artwork.cs Spectrum.cs
+& "$fx\csc.exe" /nologo /codepage:65001 @refs /resource:Dock.xaml /resource:assets\AralShyq.png,Brand.png /win32icon:assets\AralShyq.ico /target:winexe /out:AralShyq.next.exe Dock.cs Logic.cs Media.cs Controls.cs Extras.cs Island.cs Artwork.cs Spectrum.cs
 if ($LASTEXITCODE) { throw 'Build failed' }
 .\AralShyq.next.exe --test | Out-Host
 if ($LASTEXITCODE) { throw 'Window test failed' }

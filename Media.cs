@@ -9,15 +9,46 @@ using Windows.Foundation;
 partial class Dock {
     GlobalSystemMediaTransportControlsSessionManager manager;
     GlobalSystemMediaTransportControlsSession seekSession;
-    static async Task<bool> SeekTo(GlobalSystemMediaTransportControlsSession target,double ratio){
+    DateTimeOffset lastSeek;
+    double seekSeconds;
+    string seekApp;
+    double CurrentPosition(GlobalSystemMediaTransportControlsSession target,GlobalSystemMediaTransportControlsSessionTimelineProperties line){
+        var playback=target.GetPlaybackInfo();
+        bool local=target.SourceAppUserModelId==seekApp && lastSeek>line.LastUpdatedTime;
+        double seconds=local?seekSeconds:(line.Position-line.StartTime).TotalSeconds;
+        if(playback.PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+            seconds+=Math.Max(0,(DateTimeOffset.UtcNow-(local?lastSeek:line.LastUpdatedTime)).TotalSeconds)*(playback.PlaybackRate??1);
+        return seconds;
+    }
+    async Task<bool> SeekTo(GlobalSystemMediaTransportControlsSession target,double ratio){
         var timeline=target.GetTimelineProperties();
         long ticks=Logic.Seek(timeline.StartTime.Ticks,timeline.EndTime.Ticks,ratio);
-        return await Read(target.TryChangePlaybackPositionAsync(ticks));
+        var when=DateTimeOffset.UtcNow;
+        if(!await Read(target.TryChangePlaybackPositionAsync(ticks))) return false;
+        lastSeek=when;
+        seekApp=target.SourceAppUserModelId;
+        seekSeconds=(TimeSpan.FromTicks(ticks)-timeline.StartTime).TotalSeconds;
+        return true;
     }
     bool dragging;
     double duration;
     string dragTrack;
     GlobalSystemMediaTransportControlsSession dragSession;
+    async Task<bool> Jump(GlobalSystemMediaTransportControlsSession target,int offset){
+        var timeline=target.GetTimelineProperties();
+        double length=(timeline.EndTime-timeline.StartTime).TotalSeconds;
+        if(length<=0) return false;
+        double position=CurrentPosition(target,timeline);
+        return await SeekTo(target,(position+offset)/length);
+    }
+    async void SkipSeconds(int offset){
+        var target=seekSession;
+        if(target==null){ Message("Плеер не поддерживает перемотку"); return; }
+        try{
+            if(!await Jump(target,offset)) Message("Плеер отклонил перемотку");
+            else UpdateMedia();
+        } catch(Exception){ Message("Перемотка недоступна"); }
+    }
     void SetupSeek(){
         var bar=Find<Grid>("SeekBar");
         bar.MouseLeftButtonDown+=(s,e)=>{
@@ -66,19 +97,25 @@ partial class Dock {
             var image=new BitmapImage();
             image.BeginInit();
             image.CacheOption=BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth=128;
+            image.DecodePixelWidth=384;
             image.StreamSource=input;
             image.EndInit();
             image.Freeze();
             return image;
         }
     }
+    GlobalSystemMediaTransportControlsSession SelectedSession(){
+#if SEEK_TEST
+        if(testSession!=null) return testSession;
+#endif
+        return manager.GetCurrentSession();
+    }
     async void UpdateMedia(){
         if(loading || DateTime.UtcNow<nextAttempt) return;
         loading=true;
         try {
             if(manager==null) manager=await Read(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
-            var session=manager.GetCurrentSession();
+            var session=SelectedSession();
             var bar=Find<Grid>("SeekBar");
 
             seekSession=null;
@@ -107,8 +144,8 @@ partial class Dock {
             var line=session.GetTimelineProperties();
             double length=(line.EndTime-line.StartTime).TotalSeconds;
             duration=length;
-            double position=(line.Position-line.StartTime).TotalSeconds;
-            if(playing) position+=(DateTimeOffset.UtcNow-line.LastUpdatedTime).TotalSeconds*(session.GetPlaybackInfo().PlaybackRate??1);
+            if(!playing) seekApp=null;
+            double position=CurrentPosition(session,line);
             bar.Opacity=length>0?1:0;
             bar.Height=length>0?20:12;
             bar.IsHitTestVisible=length>0;
@@ -133,6 +170,7 @@ partial class Dock {
             }
             string key=session.SourceAppUserModelId+"\n"+title+"\n"+artist;
             bool changed=lastTrack!=key;
+            if(changed) seekApp=null;
             var image=changed?null:displayed;
             Color? color=changed?null:swatch;
             if(changed || (image==null && DateTime.UtcNow>=retryCover)){
@@ -162,7 +200,7 @@ partial class Dock {
                 // Skip a late thumbnail when the player already advanced.
                 if(image!=null){
                     var latest=await Read(session.TryGetMediaPropertiesAsync());
-                    var current=manager.GetCurrentSession();
+                    var current=SelectedSession();
                     if(current==null || latest.Title!=data.Title || latest.Artist!=data.Artist ||
                        current.SourceAppUserModelId!=session.SourceAppUserModelId) return;
                 }

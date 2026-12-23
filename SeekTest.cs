@@ -10,11 +10,12 @@ partial class Dock {
         try { ProbePlayback().GetAwaiter().GetResult(); return 0; }
         catch(Exception ex){Console.Error.WriteLine(ex); return 1;}
     }
-    static void VerifyMini(string expected,Action change){
+    GlobalSystemMediaTransportControlsSession testSession;
+    static void VerifyMini(string expected,Action change,GlobalSystemMediaTransportControlsSession pausedSession=null){
         Exception failure=null;
         var ui=new System.Threading.Thread(()=>{
             try{
-                var dock=new Dock();
+                var dock=new Dock{testSession=pausedSession};
                 dock.Run(true,true,delegate {
                     var title=dock.Find<System.Windows.Controls.TextBlock>("MiniTitle");
                     if(change==null){
@@ -107,17 +108,31 @@ partial class Dock {
                         item.ApplyDisplayProperties(props);
                     });
                     Console.WriteLine("Seek enabled: "+s.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled);
+                    var controls=new Dock();
                     foreach(double ratio in new[]{.75,.25}){
-                        if(!await SeekTo(s,ratio)) throw new Exception("Rejected");
+                        if(!await controls.SeekTo(s,ratio)) throw new Exception("Rejected");
                         await Task.Delay(800);
                         double actual=player.PlaybackSession.Position.TotalSeconds;
                         Console.WriteLine("Expected {0}s, actual {1:0.00}s",ratio*60,actual);
                         if(Math.Abs(actual-ratio*60)>2) throw new Exception("Position mismatch");
                     }
+                    foreach(int offset in new[]{10,-10}){
+                        double start=player.PlaybackSession.Position.TotalSeconds;
+                        var snapshot=s.GetTimelineProperties();
+                        Console.WriteLine("Actual={0}, reported={1}, age={2}, speed={3}",start,snapshot.Position.TotalSeconds,(DateTimeOffset.UtcNow-snapshot.LastUpdatedTime).TotalSeconds,s.GetPlaybackInfo().PlaybackRate);
+                        if(!await controls.Jump(s,offset)) throw new Exception("Jump rejected");
+                        await Task.Delay(650);
+                        double delta=player.PlaybackSession.Position.TotalSeconds-start;
+                        Console.WriteLine("Jump {0}s, actual delta {1:0.00}s",offset,delta);
+                        if(Math.Abs(delta-offset)>2) throw new Exception("Jump mismatch");
+                    }
                     meter.Stop();
                     player.Pause();
-                    await Task.Delay(600);
-                    VerifyMini(name,null);
+                    for(int n=0;n<35 && s.GetPlaybackInfo().PlaybackStatus!=GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused;n++) await Task.Delay(150);
+                    if(s.GetPlaybackInfo().PlaybackStatus!=GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused) throw new Exception("Player did not pause");
+                    var focused=mgr.GetCurrentSession();
+                    Console.WriteLine("Paused test still current: "+(focused!=null && (await Read(focused.TryGetMediaPropertiesAsync())).Title==name+"B"));
+                    VerifyMini(name,null,s);
                     Console.WriteLine("Meter: "+meter.Status+" packets="+meter.Packets);
                     if(!meter.Status.StartsWith("Output") || meter.Packets==0) throw new Exception("Audio meter");
                     return;

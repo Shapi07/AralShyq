@@ -43,8 +43,41 @@ partial class Dock {
         }
         DisplayTime();
     }
+    void ShowSection(bool music){
+        var player=Find<Border>("MusicCard");
+        var tools=Find<StackPanel>("ToolsPane");
+        var active=music?(FrameworkElement)player:tools;
+        if(active.Visibility==Visibility.Visible) return;
+        var pages=Find<Grid>("Pages");
+        double prior=pages.ActualHeight;
+        player.Visibility=music?Visibility.Visible:Visibility.Collapsed;
+        tools.Visibility=music?Visibility.Collapsed:Visibility.Visible;
+        foreach(string name in new[]{"MusicTab","ToolsTab"}){
+            var b=Find<Button>(name);
+            bool selected=(name=="MusicTab")==music;
+            b.Background=selected?new SolidColorBrush(currentTone.HasValue?Blend(RGB(0x11161D),currentTone.Value,.35):RGB(0x294844)):Brushes.Transparent;
+            b.Foreground=selected?new SolidColorBrush(currentTone.HasValue?Blend(currentTone.Value,Colors.White,.67):RGB(0x98F6D8)):Brushes.LightGray;
+            b.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
+        }
+        Find<ScrollViewer>("Viewport").ScrollToTop();
+        if(pages.IsVisible && (!testing || motionTest) && SystemParameters.ClientAreaAnimation){
+            active.Measure(new Size(352,double.PositiveInfinity));
+            var resize=new System.Windows.Media.Animation.DoubleAnimation(prior,active.DesiredSize.Height,TimeSpan.FromMilliseconds(250)){
+                EasingFunction=new System.Windows.Media.Animation.CubicEase(),
+                FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop
+            };
+            pages.BeginAnimation(FrameworkElement.HeightProperty,resize);
+            var slide=new TranslateTransform();
+            active.RenderTransform=slide;
+            var time=TimeSpan.FromMilliseconds(210);
+            slide.BeginAnimation(TranslateTransform.XProperty,new System.Windows.Media.Animation.DoubleAnimation(music?-10:10,0,time){EasingFunction=new System.Windows.Media.Animation.CubicEase()});
+            active.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(.1,1,time));
+        }
+    }
     bool HandleAction(string name){
         switch(name){
+            case "MusicTab": case "ToolsTab": ShowSection(name=="MusicTab"); break;
+            case "BackTen": case "ForwardTen": SkipSeconds(name=="BackTen"?-10:10); break;
             case "TimerTab": case "WatchTab": SelectMode(name=="WatchTab"); break;
             case "Pause":
                 if(watchMode){ if(watch.IsRunning) watch.Stop(); else watch.Start(); }

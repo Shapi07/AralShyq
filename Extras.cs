@@ -190,6 +190,7 @@ partial class Dock {
                 if(!pins.Contains(file)) pins.Add(file);
             }
             SavePins();
+            ShowSection(false);
         };
         Find<Button>("Screen").Click+=delegate { NextScreen(); };
         var sample=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(35)};

@@ -79,6 +79,9 @@ partial class Dock {
         shell.BorderBrush=Solid(shell.BorderBrush,tone.HasValue?Blend(ink,c,.52):RGB(0x344047));
         card.Background=Shade(card.Background,tone.HasValue?Blend(ink,c,.33):RGB(0x203937),tone.HasValue?Blend(ink,c,.10):RGB(0x202431));
         card.BorderBrush=Solid(card.BorderBrush,tone.HasValue?Blend(ink,c,.46):RGB(0x324447));
+        var tab=Find<Button>(card.Visibility==Visibility.Visible?"MusicTab":"ToolsTab");
+        tab.Background=Solid(tab.Background,tone.HasValue?Blend(RGB(0x11161D),c,.35):RGB(0x294844));
+        tab.Foreground=Solid(tab.Foreground,tone.HasValue?Blend(c,Colors.White,.67):RGB(0x98F6D8));
         var play=Find<Button>("Play");
         play.Background=Solid(play.Background,accent);
         var progress=Find<Border>("Progress");
@@ -97,7 +100,7 @@ partial class Dock {
             dc.DrawEllipse(new SolidColorBrush(RGB(land)),null,new Point(24,135),112,65);
             dc.DrawEllipse(new SolidColorBrush(Blend(RGB(land),Colors.Black,.42)),null,new Point(120,155),115,68);
         }
-        var bitmap=new RenderTargetBitmap(128,128,96,96,PixelFormats.Pbgra32);
+        var bitmap=new RenderTargetBitmap(384,384,288,288,PixelFormats.Pbgra32);
         bitmap.Render(visual);
         bitmap.Freeze();
         return bitmap;
@@ -120,7 +123,7 @@ partial class Dock {
             var old=new StackPanel{Margin=labels.Margin,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
             foreach(TextBlock line in new[]{name,by}){
                 old.Children.Add(new TextBlock{Text=line.Text,FontSize=line.FontSize,FontWeight=line.FontWeight,
-                    Foreground=line.Foreground,Margin=line.Margin,Visibility=line.Visibility,LineHeight=line.LineHeight,
+                    Foreground=line.Foreground,TextAlignment=line.TextAlignment,Margin=line.Margin,Visibility=line.Visibility,LineHeight=line.LineHeight,
                     LineStackingStrategy=line.LineStackingStrategy,TextTrimming=TextTrimming.CharacterEllipsis});
             }
             parent.Children.Add(old);
@@ -142,7 +145,7 @@ partial class Dock {
         var tile=Find<Rectangle>(mini?"MiniArt":"FullArt");
         var prior=brush.ImageSource;
         brush.ImageSource=source;
-        Find<TextBlock>(mini?"MiniNote":"FullNote").Visibility=source==null?Visibility.Visible:Visibility.Hidden;
+        Find<FrameworkElement>(mini?"MiniNote":"FullNote").Visibility=source==null?Visibility.Visible:Visibility.Hidden;
         if(!SystemParameters.ClientAreaAnimation || !tile.IsVisible) return;
         var span=TimeSpan.FromMilliseconds(365);
         tile.BeginAnimation(UIElement.OpacityProperty,null);
@@ -161,7 +164,7 @@ partial class Dock {
     BitmapSource displayed;
     Color? swatch;
     void Present(bool playing,string title,string artist,BitmapSource image,Color? color=null,bool paused=false){
-        Find<System.Windows.Shapes.Path>("Wave").Visibility=title=="Сейчас тихо" && !playing?Visibility.Visible:Visibility.Collapsed;
+
         if(displayed!=image){
             displayed=image;
             swatch=image==null?(Color?)null:color??Swatch(image);

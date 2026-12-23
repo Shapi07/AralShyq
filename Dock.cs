@@ -10,7 +10,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("AralShyq")]
 [assembly: AssemblyProduct("AralShyq")]
-[assembly: AssemblyFileVersion("0.9.2.0")]
+[assembly: AssemblyFileVersion("0.10.0.0")]
 
 partial class Dock {
     bool testing;
@@ -31,6 +31,7 @@ partial class Dock {
             ? (battery.PowerLineStatus==Forms.PowerLineStatus.Online ? "⚡ " : "") + Math.Round(level*100)+"%" : "AralShyq";
         if(end.HasValue && DateTime.UtcNow>=end.Value){
             done=true;
+            ShowSection(false);
             SelectMode(false);
             end=null;
             System.Media.SystemSounds.Exclamation.Play();
@@ -125,6 +126,12 @@ partial class Dock {
         using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Dock.xaml"))
             win=(Window)XamlReader.Load(stream);
 
+        using(var logo=Assembly.GetExecutingAssembly().GetManifestResourceStream("Brand.png")){
+            var mark=System.Windows.Media.Imaging.BitmapFrame.Create(logo,System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            win.Icon=mark;
+            Find<Image>("Brand").Source=mark;
+            Find<Image>("FullNote").Source=mark;
+        }
         win.PreviewMouseLeftButtonDown+=(s,e)=>{
             if((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Shift)==0) return;
             e.Handled=true;
@@ -170,11 +177,15 @@ partial class Dock {
                 win.Close();
                 return;
             }
+            if(win.Icon==null || Find<Button>("MusicTab")==null) throw new Exception("Brand and navigation");
             double small=win.ActualWidth;
             for(int i=0;i<2;i++){
                 Find<Button>("Toggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 win.UpdateLayout();
                 if(i==0){
+                    Find<Button>("ToolsTab").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    win.UpdateLayout();
+                    if(Find<Border>("MusicCard").IsVisible || !Find<StackPanel>("ToolsPane").IsVisible) throw new Exception("Tools tab");
                     var preset=(Button)Find<System.Windows.Controls.Primitives.UniformGrid>("Presets").Children[0];
                     preset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     HandleAction("Pause");
@@ -193,8 +204,11 @@ partial class Dock {
                     Console.WriteLine("Right gap {0}",SystemParameters.WorkArea.Right-win.Left-win.ActualWidth);
                     if(Math.Abs(win.Left+win.ActualWidth-SystemParameters.WorkArea.Right+8)>1) throw new Exception("Right");
                     HandleAction("North");
-                    HandleAction("Position");
                     win.UpdateLayout();
+                    Preview("preview-tools.png");
+                    Find<Button>("MusicTab").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    win.UpdateLayout();
+                    if(!Find<Border>("MusicCard").IsVisible || Find<StackPanel>("ToolsPane").IsVisible) throw new Exception("Music tab");
                 }
                 Preview("preview"+i+".png");
                 if((win.ActualWidth>small)!=(i==0) || Math.Abs(win.Left+win.ActualWidth/2-SystemParameters.WorkArea.Left-SystemParameters.WorkArea.Width/2)>2)

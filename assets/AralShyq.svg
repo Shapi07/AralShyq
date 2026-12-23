@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="AralShyq">
+  <defs><linearGradient id="sea" x1="0" y1="0" x2="0.65" y2="1">
+    <stop stop-color="#12A6AF"/><stop offset="1" stop-color="#00465F"/>
+  </linearGradient></defs>
+  <path fill="url(#sea)" d="M128 3 C231 3 253 25 253 128 C253 231 231 253 128 253 C25 253 3 231 3 128 C3 25 25 3 128 3Z"/>
+  <path fill="none" stroke="#FFFAE9" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" d="M79 164 C62 155 50 182 73 192 C107 205 126 148 92 132 C72 122 54 130 43 145 L116 60 Q128 45 140 60 L213 145 C202 130 184 122 164 132 C130 148 149 205 183 192 C206 182 194 155 177 164"/>
+  <circle cx="128" cy="105" r="12" fill="#FFCC64"/>
+</svg>

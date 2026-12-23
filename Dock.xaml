@@ -89,22 +89,37 @@
    <ScrollViewer Name="Viewport" HorizontalAlignment="Center" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Name="Body" RenderTransformOrigin="0.5,0" Width="352" Margin="9,7,9,6" Visibility="Collapsed">
     <StackPanel.RenderTransform><ScaleTransform/></StackPanel.RenderTransform>
-    <Border Name="MusicCard" CornerRadius="20" Padding="13" BorderThickness="1" BorderBrush="#324447">
+    <DockPanel Margin="4,2,4,10">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Image Name="Brand" Height="24" Width="24" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <TextBlock Text="AralShyq" FontSize="15" FontWeight="SemiBold" Margin="7,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+     <Border HorizontalAlignment="Right" Background="#201E242B" CornerRadius="15" BorderThickness="1" BorderBrush="#364249">
+      <StackPanel Orientation="Horizontal">
+       <Button Name="MusicTab" Height="29" Margin="2" FontWeight="SemiBold" Background="#294844" Foreground="#98F6D8">Музыка</Button>
+       <Button Name="ToolsTab" Height="29" Margin="2" Background="Transparent" Foreground="#CED5DD">Инструменты</Button>
+      </StackPanel>
+     </Border>
+    </DockPanel>
+    <Grid Name="Pages" ClipToBounds="True">
+    <Border VerticalAlignment="Top" Name="MusicCard" CornerRadius="20" Padding="13" BorderThickness="1" BorderBrush="#324447">
      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#203937" Offset="0"/><GradientStop Color="#1C232B" Offset=".68"/><GradientStop Color="#202431" Offset="1"/></LinearGradientBrush></Border.Background>
      <StackPanel>
       <Grid>
-       <Border HorizontalAlignment="Left" Width="54" Height="54" CornerRadius="12" Background="#193F3C">
+       <Border HorizontalAlignment="Center" Width="152" Height="152" CornerRadius="22" Background="#11262D" Margin="0,5,0,10">
         <Grid>
-         <TextBlock Name="FullNote" FontFamily="Segoe MDL2 Assets" FontSize="24" Foreground="#71F1CA" HorizontalAlignment="Center" VerticalAlignment="Center">&#xE8D6;</TextBlock>
-         <Rectangle Name="FullArt" RadiusX="12" RadiusY="12"><Rectangle.Fill><ImageBrush x:Name="Cover" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Stretch="UniformToFill"/></Rectangle.Fill></Rectangle>
+         <Image Name="FullNote" Width="152" Height="152" RenderOptions.BitmapScalingMode="HighQuality"/>
+         <Rectangle Name="FullArt" RadiusX="22" RadiusY="22"><Rectangle.Fill><ImageBrush x:Name="Cover" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Stretch="UniformToFill"/></Rectangle.Fill></Rectangle>
+         <Border BorderThickness="1" CornerRadius="22" BorderBrush="#24FFFFFF"/>
         </Grid>
        </Border>
-       <StackPanel Name="FullLabels" Margin="68,0,0,0" VerticalAlignment="Center">
-        <TextBlock Name="Track" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Сейчас тихо"/>
-        <TextBlock Name="Artist" Foreground="#B5BEC9" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Text="Запустите музыку или видео"/>
+      </Grid>
+      <Grid Margin="2,3,2,1">
+       <StackPanel Name="FullLabels" VerticalAlignment="Center">
+        <TextBlock Name="Track" FontSize="19" TextAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Сейчас тихо"/>
+        <TextBlock Name="Artist" FontSize="13" TextAlignment="Center" Foreground="#C4CED7" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Text="Запустите музыку или видео"/>
        </StackPanel>
       </Grid>
-      <Path Name="Wave" Stroke="#69D9BC" Opacity=".66" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Right" Margin="0,-54,4,0" VerticalAlignment="Center" Data="M1 13 v4 M7 9 v12 M13 4 v22 M19 11 v8 M25 7 v16 M31 1 v28 M37 6 v18 M43 12 v6 M49 10 v10 M55 13 v4"/>
       <Grid Name="SeekBar" Background="Transparent" Height="12" Opacity="0" IsHitTestVisible="False" Margin="1,4,1,0">
        <Grid Height="4">
        <Border Background="#40474D" CornerRadius="2"/>
@@ -115,17 +130,38 @@
       <Grid Name="Times" Visibility="Collapsed" TextElement.FontSize="11" TextElement.Foreground="#B5BEC9">
        <TextBlock Name="Elapsed"/><TextBlock Name="Length" HorizontalAlignment="Right"/>
       </Grid>
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" TextElement.FontFamily="Segoe MDL2 Assets" TextElement.FontSize="17">
-       <Button Tag="177" Background="Transparent" ToolTip="Предыдущий">&#xE892;</Button>
-       <Button Name="Play" Tag="179" Background="#71F1CA" Foreground="#081C17" Width="48" Height="40" ToolTip="Пуск / пауза">&#xE768;</Button>
-       <Button Tag="176" Background="Transparent" ToolTip="Следующий">&#xE893;</Button>
-       <Border Width="1" Height="23" Margin="14,0" Background="#42474D"/>
-       <Button Tag="173" Background="Transparent" ToolTip="Звук">&#xE74F;</Button>
-       <Button Tag="174" Background="Transparent" ToolTip="Тише">&#xE993;</Button>
-       <Button Tag="175" Background="Transparent" ToolTip="Громче">&#xE995;</Button>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,7" TextElement.FontFamily="Segoe MDL2 Assets" TextElement.FontSize="19">
+       <Button Name="BackTen" Width="49" FontFamily="Segoe UI" FontSize="14" Foreground="#D6E2EC" Background="Transparent" ToolTip="Назад на 10 секунд">−10</Button>
+       <Button Tag="177" Width="45" Background="Transparent" ToolTip="Предыдущий">&#xE892;</Button>
+       <Button Name="Play" Content="&#xE768;" Tag="179" Background="#71F1CA" Foreground="#081C17" Width="54" Height="54" Margin="9,0" ToolTip="Пуск / пауза">
+        <Button.Template>
+         <ControlTemplate TargetType="Button">
+          <Border Name="Disc" CornerRadius="27" Background="{TemplateBinding Background}">
+           <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Disc" Property="Opacity" Value=".88"/></Trigger>
+           <Trigger Property="IsPressed" Value="True"><Setter TargetName="Disc" Property="Opacity" Value=".65"/></Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate>
+        </Button.Template>
+
+       </Button>
+       <Button Tag="176" Width="45" Background="Transparent" ToolTip="Следующий">&#xE893;</Button>
+       <Button Name="ForwardTen" Width="49" FontFamily="Segoe UI" FontSize="14" Foreground="#D6E2EC" Background="Transparent" ToolTip="Вперёд на 10 секунд">+10</Button>
       </StackPanel>
+      <Border CornerRadius="14" Background="#30000000" Padding="6,0">
+       <DockPanel TextElement.FontFamily="Segoe MDL2 Assets" TextElement.FontSize="16">
+        <Button Tag="173" Background="Transparent" Height="30" ToolTip="Включить или выключить звук">&#xE74F;</Button>
+        <Button Tag="175" DockPanel.Dock="Right" Background="Transparent" Height="30" ToolTip="Громче">&#xE995;</Button>
+        <Button Tag="174" DockPanel.Dock="Right" Background="Transparent" Height="30" ToolTip="Тише">&#xE993;</Button>
+        <TextBlock VerticalAlignment="Center" FontFamily="Segoe UI" Foreground="#D2DCE5" FontSize="13">Громкость</TextBlock>
+       </DockPanel>
+      </Border>
      </StackPanel>
     </Border>
+
+    <StackPanel Name="ToolsPane" VerticalAlignment="Top" Visibility="Collapsed">
     <Border Background="#15181D" Margin="0,10,0,3" Padding="6" CornerRadius="16">
      <StackPanel>
       <Grid>
@@ -143,7 +179,7 @@
       </UniformGrid>
      </StackPanel>
     </Border>
-    <TextBlock Name="Status" Foreground="#8EEAD3" Visibility="Collapsed" Margin="6,3"/>
+
     <Grid Margin="0,6,0,4">
      <Grid.ColumnDefinitions><ColumnDefinition Width="105"/><ColumnDefinition/><ColumnDefinition Width="109"/></Grid.ColumnDefinitions>
      <Button Tag="explorer.exe"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#F7C878" VerticalAlignment="Center" Margin="0,0,7,0">&#xE838;</TextBlock><TextBlock>Файлы</TextBlock></StackPanel></Button>
@@ -151,6 +187,9 @@
      <Button Grid.Column="2" Tag="notepad.exe"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#83DAFF" VerticalAlignment="Center" Margin="0,0,7,0">&#xE70B;</TextBlock><TextBlock>Блокнот</TextBlock></StackPanel></Button>
     </Grid>
     <StackPanel Name="Pins" Orientation="Horizontal"/>
+    </StackPanel>
+    </Grid>
+    <TextBlock Name="Status" Foreground="#8EEAD3" Visibility="Collapsed" Margin="6,3"/>
     <DockPanel Margin="5,3">
      <Button Name="Quit" DockPanel.Dock="Right" Background="Transparent" Foreground="#B8BDCA">Выход</Button>
      <Button Name="Position" DockPanel.Dock="Right" Background="Transparent" FontFamily="Segoe MDL2 Assets" ToolTip="Настройки и ярлыки">&#xE713;</Button>
