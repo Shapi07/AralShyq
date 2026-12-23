@@ -8,7 +8,9 @@ using System.Windows.Markup;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
-class Dock {
+partial class Dock {
+    bool testing;
+    int ticks;
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
     Window win;
@@ -66,6 +68,16 @@ class Dock {
         if(button.Name=="Toggle"){
             var body=Find<StackPanel>("Body");
             body.Visibility=body.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+            if(!testing && body.Visibility==Visibility.Visible){
+                UpdateMedia();
+                if(SystemParameters.ClientAreaAnimation){
+                    var fade=new System.Windows.Media.Animation.DoubleAnimation(0,1,TimeSpan.FromMilliseconds(170));
+                    body.BeginAnimation(UIElement.OpacityProperty,fade);
+                    var grow=new System.Windows.Media.Animation.DoubleAnimation(.92,1,TimeSpan.FromMilliseconds(210));
+                    grow.EasingFunction=new System.Windows.Media.Animation.CubicEase();
+                    body.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty,grow);
+                }
+            }
             return;
         }
         if(button.Name=="Reset"){
@@ -98,7 +110,7 @@ class Dock {
         win.Left=Math.Max(r.Left,Math.Min(r.Right-win.ActualWidth,(centerX ?? r.Left+r.Width/2)-win.ActualWidth/2));
         win.Top=Math.Max(r.Top,Math.Min(r.Bottom-win.ActualHeight,top ?? r.Top+8));
     }
-    void Run(bool test){
+    void Run(bool test, bool probe){
         using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Dock.xaml"))
             win=(Window)XamlReader.Load(stream);
         if(!test && Process.GetProcessesByName("DynamicIslandWin").Length>0) top=SystemParameters.WorkArea.Top+90;
@@ -112,22 +124,42 @@ class Dock {
         };
         win.SizeChanged+=delegate { Center(); };
         win.AddHandler(Button.ClickEvent,new RoutedEventHandler(Click));
-        win.MouseRightButtonUp+=delegate { win.Close(); };
+        testing=test;
         win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape) Find<StackPanel>("Body").Visibility=Visibility.Collapsed;};
         var check=Find<CheckBox>("History");
         check.Checked+=delegate { sequence=GetClipboardSequenceNumber(); };
         check.Unchecked+=delegate { history.Items.Clear(); DrawHistory(); };
         var tick=new DispatcherTimer{ Interval=TimeSpan.FromMilliseconds(500) };
-        tick.Tick+=delegate { Refresh(); };
+        tick.Tick+=delegate { Refresh(); if(++ticks%2==0) UpdateMedia(); };
         Refresh();
         tick.Start();
         if(test){
             win.Opacity=0;
             win.Show();
+            if(probe){
+                Find<Button>("Toggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var frame=new DispatcherFrame();
+                var wait=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};
+                tick.Stop();
+                System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+                UpdateMedia();
+                wait.Tick+=delegate { if(!loading) frame.Continue=false; };
+                wait.Start();
+                Dispatcher.PushFrame(frame);
+                wait.Stop();
+                win.Close();
+                return;
+            }
             double small=win.ActualWidth;
             for(int i=0;i<2;i++){
                 Find<Button>("Toggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 win.UpdateLayout();
+                var view=(FrameworkElement)win.Content;
+                var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth*2),(int)Math.Ceiling(view.ActualHeight*2),192,192,System.Windows.Media.PixelFormats.Pbgra32);
+                bitmap.Render(view);
+                var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                using(var file=System.IO.File.Create("preview"+i+".png")) encoder.Save(file);
                 if((win.ActualWidth>small)!=(i==0) || Math.Abs(win.Left+win.ActualWidth/2-SystemParameters.WorkArea.Left-SystemParameters.WorkArea.Width/2)>2)
                     throw new Exception("Panel layout");
             }
@@ -135,11 +167,12 @@ class Dock {
         } else new Application().Run(win);
     }
     [STAThread] static int Main(string[] args){
-        bool test=args.Length>0 && args[0]=="--test";
+        bool probe=args.Length>0 && args[0]=="--media-test";
+        bool test=probe || (args.Length>0 && args[0]=="--test");
         bool first;
         using(var mutex=new System.Threading.Mutex(true,test?"PulseDock.Check":"PulseDock.Main",out first)){
             if(!first) return 0;
-            try { new Dock().Run(test); return 0; }
+            try { new Dock().Run(test,probe); return Environment.ExitCode; }
             catch(Exception ex){
                 if(test) Console.Error.WriteLine(ex);
                 else MessageBox.Show(ex.Message,"PulseDock");
@@ -148,4 +181,8 @@ class Dock {
         }
     }
 }
+
+
+
+
 
