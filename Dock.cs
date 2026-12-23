@@ -108,7 +108,15 @@ partial class Dock {
         win.Left=Math.Max(r.Left,Math.Min(r.Right-win.ActualWidth,(centerX ?? r.Left+r.Width/2)-win.ActualWidth/2));
         win.Top=Math.Max(r.Top,Math.Min(r.Bottom-win.ActualHeight,top ?? r.Top+8));
     }
-    void Run(bool test, bool probe){
+    void Preview(string filename){
+        var view=(FrameworkElement)win.Content;
+        var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth*2),(int)Math.Ceiling(view.ActualHeight*2),192,192,System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(view);
+        var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        using(var file=System.IO.File.Create(filename)) encoder.Save(file);
+    }
+    void Run(bool test, bool probe, Action inspect=null){
         using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Dock.xaml"))
             win=(Window)XamlReader.Load(stream);
         if(!test && Process.GetProcessesByName("DynamicIslandWin").Length>0) top=SystemParameters.WorkArea.Top+90;
@@ -142,16 +150,17 @@ partial class Dock {
             win.Opacity=0;
             win.Show();
             if(probe){
-                Find<Button>("Toggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 var frame=new DispatcherFrame();
                 var wait=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};
                 tick.Stop();
                 System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
                 UpdateMedia();
-                wait.Tick+=delegate { if(!loading) frame.Continue=false; };
+                int settle=0;
+                wait.Tick+=delegate { if(!loading && ++settle>=4) frame.Continue=false; };
                 wait.Start();
                 Dispatcher.PushFrame(frame);
                 wait.Stop();
+                if(inspect!=null) inspect();
                 win.Close();
                 return;
             }
@@ -181,12 +190,7 @@ partial class Dock {
                     HandleAction("Position");
                     win.UpdateLayout();
                 }
-                var view=(FrameworkElement)win.Content;
-                var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth*2),(int)Math.Ceiling(view.ActualHeight*2),192,192,System.Windows.Media.PixelFormats.Pbgra32);
-                bitmap.Render(view);
-                var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();
-                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
-                using(var file=System.IO.File.Create("preview"+i+".png")) encoder.Save(file);
+                Preview("preview"+i+".png");
                 if((win.ActualWidth>small)!=(i==0) || Math.Abs(win.Left+win.ActualWidth/2-SystemParameters.WorkArea.Left-SystemParameters.WorkArea.Width/2)>2)
                     throw new Exception("Panel layout");
             }
@@ -245,6 +249,36 @@ partial class Dock {
             if(Find<StackPanel>("Clips").Children.Count!=1) throw new Exception("Code");
             ClearHistory();
             Console.WriteLine("Hover, pin, drag, history filters OK");
+            var clock=Stopwatch.StartNew();
+            double previous=0,worst=0;
+            int frames=0;
+            EventHandler sample=delegate{
+                double now=clock.Elapsed.TotalMilliseconds;
+                if(previous>0) worst=Math.Max(worst,now-previous);
+                previous=now;
+                frames++;
+            };
+            System.Windows.Media.CompositionTarget.Rendering+=sample;
+            ShowMini(true,"Ночной рейс","Pulse Ensemble",null);
+            pump(400);
+            System.Windows.Media.CompositionTarget.Rendering-=sample;
+            Console.WriteLine("Mini composition: {0} callbacks in {1:0} ms, max gap {2:0.0} ms",frames,clock.Elapsed.TotalMilliseconds,worst);
+            Preview("preview-mini.png");
+            if(win.ActualWidth<=small || Expanded || Find<TextBlock>("MiniTitle").Text!="Ночной рейс") throw new Exception("Mini playback");
+            double musicWidth=win.ActualWidth;
+            ShowMini(true,new string('Я',190),"",null);
+            pump(340);
+            if(Math.Abs(win.ActualWidth-musicWidth)>1) throw new Exception("Long title resize");
+            TogglePanel();
+            pump(400);
+            if(win.ActualWidth>385 || Find<Grid>("Mini").ActualWidth>1) throw new Exception("Duplicate header");
+            TogglePanel();
+            pump(400);
+            if(Math.Abs(win.ActualWidth-musicWidth)>1) throw new Exception("Mini restore");
+            ShowMini(false,"","",null);
+            pump(390);
+            if(Math.Abs(win.ActualWidth-small)>1) throw new Exception("Pause");
+            Console.WriteLine("Mini playback, title change, hover, pause OK");
             Console.WriteLine("Motion OK");
             win.Close();
         } else new Application().Run(win);

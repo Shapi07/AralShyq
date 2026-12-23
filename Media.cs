@@ -47,6 +47,8 @@ partial class Dock {
         Find<Border>("Thumb").Margin=new System.Windows.Thickness(Math.Max(0,current-5),0,0,0);
         if(dragging && width>0) Find<TextBlock>("Elapsed").Text=Logic.Duration(duration*current/width);
     }
+    DateTime nextAttempt;
+    DateTime retryCover;
     bool loading;
     string lastTrack;
 
@@ -59,8 +61,20 @@ partial class Dock {
         return op.GetResults();
     }
 
+    static BitmapImage DecodeCover(byte[] bytes){
+        using(var input=new System.IO.MemoryStream(bytes)){
+            var image=new BitmapImage();
+            image.BeginInit();
+            image.CacheOption=BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth=128;
+            image.StreamSource=input;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+    }
     async void UpdateMedia(){
-        if(loading || !Find<StackPanel>("Body").IsVisible) return;
+        if(loading || DateTime.UtcNow<nextAttempt) return;
         loading=true;
         try {
             if(manager==null) manager=await Read(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
@@ -73,12 +87,13 @@ partial class Dock {
             if(testing) Console.WriteLine(session==null?"Media API OK, idle":"Session available");
             var cover=Find<ImageBrush>("Cover");
             if(session==null){
-                AnimatePulse(false);
+                ShowMini(false,"","",null);
                 bar.Opacity=0;
                 bar.IsHitTestVisible=false;
                 bar.Height=12;
                 lastTrack=null;
                 cover.ImageSource=null;
+                Find<TextBlock>("Track").ToolTip=null;
                 Find<TextBlock>("Track").Text="Сейчас тихо";
                 Find<TextBlock>("Artist").Text="Запустите музыку или видео";
                 Find<Button>("Play").Content="\uE768";
@@ -86,7 +101,7 @@ partial class Dock {
                 return;
             }
             var playing=session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-            AnimatePulse(playing);
+            if(!playing) ShowMini(false,"","",null);
             Find<Button>("Play").Content=playing ? "\uE769" : "\uE768";
             var line=session.GetTimelineProperties();
             double length=(line.EndTime-line.StartTime).TotalSeconds;
@@ -110,31 +125,37 @@ partial class Dock {
             if(!dragging) PreviewSeek(length>0 ? bar.ActualWidth*position/length : 0);
             var data=await Read(session.TryGetMediaPropertiesAsync());
             Find<TextBlock>("Track").Text=string.IsNullOrWhiteSpace(data.Title) ? "Медиаплеер" : data.Title;
+            Find<TextBlock>("Track").ToolTip=data.Title;
             Find<TextBlock>("Artist").Text=string.IsNullOrWhiteSpace(data.Artist) ? (playing?"Воспроизведение":"На паузе") : data.Artist;
             if(testing) Console.WriteLine("Metadata OK");
             string key=session.SourceAppUserModelId+"\n"+data.Title+"\n"+data.Artist;
-            if(lastTrack==key) return;
-            cover.ImageSource=null;
-            lastTrack=key;
+            if(lastTrack!=key){
+                cover.ImageSource=null;
+                lastTrack=key;
+                retryCover=DateTime.MinValue;
+            }
+            string title=string.IsNullOrWhiteSpace(data.Title)?"Медиаплеер":data.Title;
+            ShowMini(playing,title,data.Artist??"",cover.ImageSource);
+            if(cover.ImageSource!=null || DateTime.UtcNow<retryCover) return;
+            retryCover=DateTime.UtcNow.AddSeconds(3);
             if(data.Thumbnail==null) return;
             using(var stream=await Read(data.Thumbnail.OpenReadAsync())){
                 if(stream.Size==0 || stream.Size>5242880) return;
                 using(var reader=new Windows.Storage.Streams.DataReader(stream)){
                     var bytes=new byte[await Read(reader.LoadAsync((uint)stream.Size))];
                     reader.ReadBytes(bytes);
-                    using(var input=new System.IO.MemoryStream(bytes)){
-                        var image=new BitmapImage();
-                        image.BeginInit();
-                        image.CacheOption=BitmapCacheOption.OnLoad;
-                        image.DecodePixelWidth=128;
-                        image.StreamSource=input;
-                        image.EndInit();
-                        cover.ImageSource=image;
-                        if(testing) Console.WriteLine("Cover decoded");
-                    }
+                    var image=await Task.Run(()=>DecodeCover(bytes));
+                    cover.ImageSource=image;
+                    ShowMini(playing,title,data.Artist??"",image);
+                    if(testing) Console.WriteLine("Cover decoded");
                 }
             }
         } catch(Exception ex){
+            nextAttempt=DateTime.UtcNow.AddSeconds(3);
+            if(manager==null || ex is System.Runtime.InteropServices.COMException){
+                ShowMini(false,"","",null);
+                manager=null;
+            }
             if(testing){ Console.Error.WriteLine(ex); Environment.ExitCode=2; }
             System.Diagnostics.Debug.WriteLine(ex);
             if(manager==null) Find<TextBlock>("Artist").Text="Доступны системные медиакнопки";

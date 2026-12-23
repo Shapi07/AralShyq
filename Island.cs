@@ -32,7 +32,7 @@ partial class Dock {
         } else if(!inside && temporary && Expanded) TogglePanel();
     }
     void Mark(){
-        Find<Border>("LockMark").Visibility=Expanded && !temporary ? Visibility.Visible:Visibility.Collapsed;
+        Find<Border>("LockMark").Visibility=Expanded && !temporary && Find<Grid>("Mini").Width<1 ? Visibility.Visible:Visibility.Collapsed;
         Find<Button>("Toggle").ToolTip=temporary?"Нажмите, чтобы оставить открытым":Expanded?"Нажмите, чтобы свернуть":"Колесо — громкость • Shift — перемещение";
     }
     void HeaderClick(){
@@ -57,9 +57,45 @@ partial class Dock {
         Find<TextBox>("Query").Clear();
         FilterClips("All");
     }
+    const double MiniWidth=184;
+    bool playingNow, miniVisible;
+    void ResizeMini(){
+        bool show=playingNow && !Expanded;
+        if(show==miniVisible) return;
+        miniVisible=show;
+        var mini=Find<Grid>("Mini");
+        var span=TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation?(show?250:175):0);
+        var ease=new CubicEase{EasingMode=EasingMode.EaseInOut};
+        mini.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(mini.Width,show?MiniWidth:0,span){EasingFunction=ease});
+        mini.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(mini.Opacity,show?1:0,span){EasingFunction=ease});
+    }
+    void ShowMini(bool playing,string title,string artist,ImageSource source){
+        playingNow=playing;
+        AnimatePulse(playing);
+        ResizeMini();
+        if(!playing) return;
+        var name=Find<TextBlock>("MiniTitle");
+        var by=Find<TextBlock>("MiniArtist");
+        title=title.Replace('\n',' ').Replace('\r',' ').Trim();
+        artist=artist.Replace('\n',' ').Replace('\r',' ').Trim();
+        if(name.Text!=title || by.Text!=artist){
+            name.Text=title;
+            by.Text=artist;
+            by.Visibility=artist.Length==0?Visibility.Collapsed:Visibility.Visible;
+            Find<Grid>("Mini").ToolTip=artist.Length==0?title:title+" · "+artist;
+            if(SystemParameters.ClientAreaAnimation)
+                Find<StackPanel>("MiniLabels").BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.2,1,TimeSpan.FromMilliseconds(215)));
+        }
+        var brush=Find<ImageBrush>("MiniCover");
+        if(brush.ImageSource==source) return;
+        brush.ImageSource=source;
+        Find<TextBlock>("MiniNote").Visibility=source==null?Visibility.Visible:Visibility.Hidden;
+        if(source!=null && SystemParameters.ClientAreaAnimation)
+            Find<System.Windows.Shapes.Rectangle>("MiniArt").BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(200)));
+    }
     bool animated;
     void AnimatePulse(bool playing){
-        bool active=playing && Expanded && SystemParameters.ClientAreaAnimation;
+        bool active=playing && SystemParameters.ClientAreaAnimation;
         if(animated==active) return;
         animated=active;
         int n=0;

@@ -10,10 +10,43 @@ partial class Dock {
         try { ProbePlayback().GetAwaiter().GetResult(); return 0; }
         catch(Exception ex){Console.Error.WriteLine(ex); return 1;}
     }
+    static void VerifyMini(string expected){
+        Exception failure=null;
+        var ui=new System.Threading.Thread(()=>{
+            try{
+                var dock=new Dock();
+                dock.Run(true,true,delegate {
+                    var title=dock.Find<System.Windows.Controls.TextBlock>("MiniTitle");
+                    if(title.Text==expected){
+                        title.Text="Ночной рейс";
+                        dock.win.UpdateLayout();
+                        dock.Preview("preview-cover.png");
+                        title.Text=expected;
+                    }
+                });
+                if(!dock.playingNow || !dock.miniVisible || dock.Find<System.Windows.Controls.TextBlock>("MiniTitle").Text!=expected)
+                    throw new Exception("Unexpected mini title");
+                if(dock.Find<System.Windows.Media.ImageBrush>("MiniCover").ImageSource==null)
+                    throw new Exception("No mini artwork");
+                Console.WriteLine("Collapsed media session: title and artwork OK");
+            }catch(Exception ex){failure=ex;}
+        });
+        ui.SetApartmentState(System.Threading.ApartmentState.STA);
+        ui.Start();
+        ui.Join();
+        if(failure!=null) throw failure;
+    }
     static async Task ProbePlayback(){
         string name="PulseTest"+Guid.NewGuid().ToString("N");
         string file=Path.Combine(Path.GetTempPath(),name+".wav");
+        string art=Path.ChangeExtension(file,".png");
         try {
+            using(var bitmap=new System.Drawing.Bitmap(128,128))
+            using(var g=System.Drawing.Graphics.FromImage(bitmap)){
+                g.Clear(System.Drawing.Color.MidnightBlue);
+                g.FillEllipse(System.Drawing.Brushes.Coral,20,12,88,88);
+                bitmap.Save(art,System.Drawing.Imaging.ImageFormat.Png);
+            }
             using(var w=new BinaryWriter(File.Create(file))){
                 w.Write("RIFF".ToCharArray()); w.Write(960036);
                 w.Write("WAVEfmt ".ToCharArray()); w.Write(16); w.Write(0x10001);
@@ -28,6 +61,9 @@ partial class Dock {
                 var props=item.GetDisplayProperties();
                 props.Type=Windows.Media.MediaPlaybackType.Music;
                 props.MusicProperties.Title=name;
+                props.MusicProperties.Artist="PulseDock";
+                var artwork=await Read(Windows.Storage.StorageFile.GetFileFromPathAsync(art));
+                props.Thumbnail=Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(artwork);
                 item.ApplyDisplayProperties(props);
                 player.Source=item;
                 player.Play();
@@ -37,6 +73,7 @@ partial class Dock {
                     if(s==null || (await Read(s.TryGetMediaPropertiesAsync())).Title!=name) continue;
                     var line=s.GetTimelineProperties();
                     if(line.EndTime.TotalSeconds<59) continue;
+                    VerifyMini(name);
                     Console.WriteLine("Seek enabled: "+s.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled);
                     foreach(double ratio in new[]{.75,.25}){
                         if(!await SeekTo(s,ratio)) throw new Exception("Rejected");
@@ -49,7 +86,7 @@ partial class Dock {
                 }
                 throw new Exception("No matching test session: "+player.PlaybackSession.PlaybackState);
             }
-        } finally { File.Delete(file); }
+        } finally { File.Delete(file); File.Delete(art); }
     }
 }
 class SeekRunner { [STAThread] static int Main(){ return Dock.SeekTest(); } }

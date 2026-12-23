@@ -42,7 +42,7 @@ partial class Dock {
         temporary=false;
         manualClose=!open && inside;
         closing=!open;
-        if(!open) AnimatePulse(false);
+        double miniBefore=Find<Grid>("Mini").Width;
         double width=view.ActualWidth;
         double height=view.ActualHeight;
         double opacity=body.IsVisible?body.Opacity:0;
@@ -50,6 +50,7 @@ partial class Dock {
             body.Visibility=Visibility.Visible;
             if(!testing) UpdateMedia();
         }
+        ResizeMini();
         Mark();
         double limit=Math.Max(150,WorkArea().Height-65);
         view.MaxHeight=limit;
@@ -58,11 +59,12 @@ partial class Dock {
         double full=Math.Min(body.DesiredSize.Height,limit);
         var header=Find<Button>("Toggle");
         header.Measure(new Size(double.PositiveInfinity,30));
-        double small=header.DesiredSize.Width;
+        double small=header.DesiredSize.Width-miniBefore+(!open && playingNow?MiniWidth:0);
         Action finish=delegate {
             if(transition!=id) return;
             if(!open) body.Visibility=Visibility.Collapsed;
             closing=false;
+            Mark();
             view.BeginAnimation(FrameworkElement.WidthProperty,null);
             view.BeginAnimation(FrameworkElement.HeightProperty,null);
             view.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
@@ -77,7 +79,7 @@ partial class Dock {
         var reveal=new DoubleAnimation(height,open?full:0,time){EasingFunction=open?(IEasingFunction)ease:curve};
         reveal.Completed+=delegate {finish();};
         view.BeginAnimation(FrameworkElement.HeightProperty,reveal);
-        view.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(Math.Max(small,width),open?370:small,time){EasingFunction=open?(IEasingFunction)ease:curve});
+        view.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(Math.Max(header.DesiredSize.Width,width),open?370:small,time){EasingFunction=open?(IEasingFunction)ease:curve});
         body.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(opacity,open?1:0,time){EasingFunction=curve});
         var size=new DoubleAnimation(.94+.06*opacity,open?1:.94,time){EasingFunction=ease};
         body.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty,size);
