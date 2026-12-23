@@ -165,8 +165,11 @@ partial class Dock {
                     Message("Изображение скопировано");
                 }catch(System.Runtime.InteropServices.ExternalException){ Message("Буфер занят"); }
             };
+            b.Tag=(long)copy.BackBufferStride*copy.PixelHeight;
             row.Children.Insert(0,b);
-            if(row.Children.Count>3) row.Children.RemoveAt(3);
+            int keep=Logic.PictureCount((long)b.Tag,row.Children.Count>1?(long)((Button)row.Children[1]).Tag:0,
+                row.Children.Count>2?(long)((Button)row.Children[2]).Tag:0);
+            while(row.Children.Count>keep) row.Children.RemoveAt(row.Children.Count-1);
             DrawHistory();
         }catch(NotSupportedException){Message("Формат изображения не поддерживается");}
         catch(ArgumentException){Message("Не удалось прочитать изображение");}

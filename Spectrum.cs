@@ -26,9 +26,13 @@ sealed class Bands {
         }
     }
     public double[] Take(){
-        var snapshot=(double[])peaks.Clone();
-        Array.Clear(peaks,0,5);
+        var snapshot=new double[5];
+        TakeInto(snapshot);
         return snapshot;
+    }
+    public void TakeInto(double[] snapshot){
+        Array.Copy(peaks,snapshot,5);
+        Array.Clear(peaks,0,5);
     }
 }
 
@@ -98,7 +102,11 @@ sealed class OutputMeter {
         }finally{Release(obj);Release(device);Release(devices);}
     }
     volatile bool stopped;
-    public volatile double[] Levels=new double[5];
+    readonly double[] snapshot=new double[5];
+    public volatile int Interval=30;
+    public void ReadLevels(double[] values){
+        lock(snapshot)Array.Copy(snapshot,values,5);
+    }
     public volatile string Status="Starting";
     public volatile int Packets;
     public void Start(){
@@ -112,7 +120,7 @@ sealed class OutputMeter {
             try{ Listen(); }
             catch(Exception ex){
                 Status=ex.Message;
-                Levels=new double[5];
+                lock(snapshot)Array.Clear(snapshot,0,5);
                 for(int i=0;i<30 && !stopped;i++) Thread.Sleep(100);
             }
         }
@@ -142,7 +150,7 @@ sealed class OutputMeter {
             var reader=(Reader)capture;
             var bands=new Bands(rate);
             var floats=new float[rate*channels/10];
-            var shorts=new short[floats.Length];
+            var shorts=floating?null:new short[floats.Length];
             int count=0;
             client.Start();
             Status="Output "+rate+" Hz, "+channels+" channels";
@@ -168,14 +176,14 @@ sealed class OutputMeter {
                     } finally {reader.ReleaseBuffer(n);}
                     reader.GetNextPacketSize(out size);
                 }
-                Levels=bands.Take();
-                if(++count%120==0){
+                lock(snapshot)bands.TakeInto(snapshot);
+                if(++count%65==0){
                     Device current;
                     devices.GetDefaultAudioEndpoint(0,1,out current);
                     try{string next; current.GetId(out next); if(next!=id) break;}
                     finally{Release(current);}
                 }
-                Thread.Sleep(16);
+                Thread.Sleep(Interval);
             }
             client.Stop();
         } finally {

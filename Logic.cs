@@ -8,6 +8,11 @@ class Logic {
         Items.Insert(0,s);
         if(Items.Count>10) Items.RemoveAt(10);
     }
+    // Keep the newest image, then as many older images as fit in 34 MB.
+    public static int PictureCount(long newest,long second,long third){
+        if(newest+second>34000000)return 1;
+        return newest+second+third>34000000?2:3;
+    }
     public static string Kind(string value){
         Uri uri;
         string s=value.Trim();

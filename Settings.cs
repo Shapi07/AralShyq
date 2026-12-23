@@ -118,7 +118,7 @@ partial class Dock {
         settings=new Window{Title="AralShyq",Icon=win.Icon,Width=930,Height=710,MinWidth=660,MinHeight=430,
             MaxHeight=SystemParameters.WorkArea.Height,MaxWidth=SystemParameters.WorkArea.Width,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,FontFamily=new FontFamily("Segoe UI"),FontSize=14};
-        settings.Closed+=delegate{settings=null;page=null;};
+        settings.Closed+=delegate{settings=null;page=null;contentScroll=null;};
         settings.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape) settings.Close();};
         PaintSettings();
         if(testing) settings.Opacity=0;
@@ -278,7 +278,7 @@ partial class Dock {
             Choice("zoom","Масштаб острова|Арал өлшемі|Island scale","100%","90%","110%","120%");
             Choice("font","Название трека и часы|Ән атауы мен сағат|Track title & clock","M","S","L");break;
         case 9:Choice("lang","Настройки и навигация|Баптаулар мен мәзір|Settings & navigation","Русский","Қазақша","English");break;
-        case 10:Card("AralShyq  0.16.0","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
+        case 10:Card("AralShyq  1.0.0","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
         case 11:
             Card("Ctrl + Alt + D","Показать или свернуть остров|Аралды ашу немесе жабу|Toggle the island");
             Card("GitHub Issues").Children.Add(Link("Сообщить об ошибке|Қате туралы хабарлау|Report a bug","/issues/new"));break;

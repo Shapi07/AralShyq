@@ -18,6 +18,14 @@ class Checks {
             }
         }
         Console.WriteLine("Five audio bands and silence OK");
+        if(Logic.PictureCount(0,0,0)!=3 || Logic.PictureCount(32000000,12000000,0)!=1 ||
+            Logic.PictureCount(12000000,12000000,12000000)!=2) return 17;
+        var sample=new Bands(48000);
+        sample.Push(1);
+        var buffer=new double[5];
+        sample.TakeInto(buffer);
+        if(buffer[0]==0 || sample.Take()[0]!=0)return 18;
+        Console.WriteLine("Picture budget and reusable spectrum buffer OK");
         var shake=new Shake();
         for(int i=0;i<12;i++) if(shake.Move(i*100,i*50)) return 5;
         if(shake.Move(900,600) || shake.Move(1100,650) || shake.Move(900,700) || !shake.Move(1100,750)) return 6;

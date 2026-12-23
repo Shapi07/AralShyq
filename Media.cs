@@ -97,7 +97,7 @@ partial class Dock {
             var image=new BitmapImage();
             image.BeginInit();
             image.CacheOption=BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth=384;
+            image.DecodePixelWidth=224;
             image.StreamSource=input;
             image.EndInit();
             image.Freeze();
@@ -146,7 +146,8 @@ partial class Dock {
                 Find<Border>("Progress").Width=0;
                 return;
             }
-            var status=session.GetPlaybackInfo().PlaybackStatus;
+            var playback=session.GetPlaybackInfo();
+            var status=playback.PlaybackStatus;
             bool playing=status==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             bool paused=status==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused;
 
@@ -161,7 +162,7 @@ partial class Dock {
             bar.IsHitTestVisible=length>0;
             Find<Border>("Thumb").Visibility=System.Windows.Visibility.Collapsed;
             if(length>0){
-                if(session.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled){
+                if(playback.Controls.IsPlaybackPositionEnabled){
                     seekSession=session;
                     Find<Border>("Thumb").Visibility=System.Windows.Visibility.Visible;
                     bar.Cursor=System.Windows.Input.Cursors.Hand;

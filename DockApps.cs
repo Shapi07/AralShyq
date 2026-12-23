@@ -114,7 +114,8 @@ partial class Dock {
         ImageSource icon;
         if(!appIcons.TryGetValue(path,out icon)){
             icon=testing?ReadIcon(path):await Task.Run(()=>ReadIcon(path));
-            if(appIcons.Count>192)appIcons.Clear();
+            if(launcher==null && !testing)return;
+            if(appIcons.Count>=64)appIcons.Clear();
             appIcons[path]=icon;
         }
         if(icon!=null)tile.Child=new Image{Width=34,Height=34,Source=icon};
@@ -133,7 +134,8 @@ partial class Dock {
             bool changed=!ordered.Select(a=>a.key).SequenceEqual(runningApps.Select(a=>a.key),ignoreCase);
             runningApps=ordered;
             if(changed)CreateLauncher();
-        }finally{scanning=false;}
+        }catch(Win32Exception ex){Debug.WriteLine(ex);}
+        finally{scanning=false;}
     }
     static void FocusApp(IntPtr h){
         if(!IsWindowVisible(h))return;

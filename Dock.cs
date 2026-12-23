@@ -10,11 +10,13 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("AralShyq")]
 [assembly: AssemblyProduct("AralShyq")]
-[assembly: AssemblyFileVersion("0.16.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 
 partial class Dock {
     bool testing;
     int ticks;
+    bool onBattery;
+    DateTime powerRefresh;
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
     Window win;
@@ -26,10 +28,15 @@ partial class Dock {
 
     void Refresh(){
         if(Expanded && Find<Border>("MusicCard").IsVisible) SyncVolume();
+        if(DateTime.UtcNow>=powerRefresh){
+        powerRefresh=DateTime.UtcNow.AddSeconds(15);
         var battery=Forms.SystemInformation.PowerStatus;
+        onBattery=battery.PowerLineStatus==Forms.PowerLineStatus.Offline;
+        SpectrumRate(onBattery);
         float level=battery.BatteryLifePercent;
         Find<TextBlock>("Power").Text=level>=0 && level<=1 && battery.BatteryChargeStatus!=Forms.BatteryChargeStatus.NoSystemBattery
             ? (battery.PowerLineStatus==Forms.PowerLineStatus.Online ? "⚡ " : "") + Math.Round(level*100)+"%" : "AralShyq";
+        }
         if(end.HasValue && DateTime.UtcNow>=end.Value){
             done=true;
             ShowSection(false);
@@ -169,7 +176,14 @@ partial class Dock {
             };
         }
         var tick=new DispatcherTimer{ Interval=TimeSpan.FromMilliseconds(500) };
-        tick.Tick+=delegate { TickClock();RefreshApps();Refresh(); if(++ticks%2==0) UpdateMedia(); };
+        tick.Tick+=delegate {
+            ticks++;
+            if(ticks%2==0)TickClock();
+            if(!onBattery || ticks%2==0)RefreshApps();
+            Refresh();
+            if(win.IsVisible && ticks%(onBattery && !Expanded && !playingNow?4:2)==0)UpdateMedia();
+        };
+        win.Closed+=delegate{tick.Stop();};
         Refresh();
         tick.Start();
         if(test){

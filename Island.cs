@@ -85,8 +85,15 @@ partial class Dock {
     readonly ScaleTransform[] scales=new ScaleTransform[5];
     readonly double[] levels=new double[5];
     bool animated;
+    readonly DispatcherTimer spectrumTimer=new DispatcherTimer(DispatcherPriority.Background);
+    readonly double[] samples=new double[5];
+    void SpectrumRate(bool battery){
+        int ms=battery?41:30;
+        spectrumTimer.Interval=TimeSpan.FromMilliseconds(ms);
+        if(meter!=null)meter.Interval=ms;
+    }
     void AnimatePulse(bool playing){
-        bool active=playing && Opt("eq",2)==0 && SystemParameters.ClientAreaAnimation && !testing;
+        bool active=playing && win.IsVisible && Opt("eq",2)==0 && SystemParameters.ClientAreaAnimation && !testing;
         if(animated==active && scales[0]!=null) return;
         animated=active;
         int i=0;
@@ -96,11 +103,11 @@ partial class Dock {
             levels[i++]=0;
         }
         if(active){
-            meter=new OutputMeter();
+            meter=new OutputMeter{Interval=(int)spectrumTimer.Interval.TotalMilliseconds};
             meter.Start();
-            CompositionTarget.Rendering+=DrawSpectrum;
+            spectrumTimer.Start();
         }else{
-            CompositionTarget.Rendering-=DrawSpectrum;
+            spectrumTimer.Stop();
             if(meter!=null) meter.Stop();
             meter=null;
         }
@@ -113,7 +120,8 @@ partial class Dock {
         double dt=now-lastDraw;
         if(dt<12) return;
         lastDraw=now;
-        ApplySpectrum(meter.Levels,dt);
+        meter.ReadLevels(samples);
+        ApplySpectrum(samples,dt);
     }
     void ApplySpectrum(double[] values,double dt){
         int i=0;
@@ -122,7 +130,8 @@ partial class Dock {
             double ease=1-Math.Exp(-dt/(target>levels[i]?24:145));
             levels[i]+=(target-levels[i])*ease;
             if(levels[i]<.001) levels[i]=0;
-            scales[i].ScaleY=(3+17*levels[i])/bar.Height;
+            double next=(3+17*levels[i])/bar.Height;
+            if(Math.Abs(scales[i].ScaleY-next)*bar.Height>.12)scales[i].ScaleY=next;
             i++;
         }
     }
@@ -146,7 +155,7 @@ partial class Dock {
             title.Width=viewport;
             return;
         }
-        if(mini?!miniVisible:!window.IsVisible) return;
+        if(!win.IsVisible || (mini?!miniVisible:!window.IsVisible)) return;
         var mask=new LinearGradientBrush{MappingMode=BrushMappingMode.Absolute,StartPoint=new Point(0,0),EndPoint=new Point(viewport,0)};
         var leading=new GradientStop(Colors.Black,0);
         mask.GradientStops.Add(leading);
@@ -166,6 +175,8 @@ partial class Dock {
         shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Transparent,TimeSpan.FromSeconds(1.42)));
         shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Transparent,TimeSpan.FromSeconds(cycle-.28)));
         shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Black,TimeSpan.FromSeconds(cycle)));
+        Timeline.SetDesiredFrameRate(slide,30);
+        Timeline.SetDesiredFrameRate(shade,30);
         leading.BeginAnimation(GradientStop.ColorProperty,shade);
         move.BeginAnimation(TranslateTransform.XProperty,slide);
     }
@@ -210,6 +221,13 @@ partial class Dock {
         Find<Border>("Shell").SizeChanged+=delegate {ClipNotch();};
         win.MouseEnter+=(s,e)=>{ if(!testing || (motionTest && e.Timestamp==0)) Pointer(true); };
         win.MouseLeave+=(s,e)=>{ if(!testing || (motionTest && e.Timestamp==0)) Pointer(false); };
+        spectrumTimer.Tick+=DrawSpectrum;
+        win.IsVisibleChanged+=delegate{
+            if(testing)return;
+            AnimatePulse(playingNow);
+            ScrollTitle();
+            if(win.IsVisible)UpdateMedia();
+        };
         hoverDelay.Tick+=delegate { HoverTick(); };
         win.Closed+=delegate {hoverDelay.Stop(); AnimatePulse(false);};
         var notch=Find<CheckBox>("Notch");
