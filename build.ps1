@@ -9,13 +9,13 @@ if ($LASTEXITCODE) { throw 'Tests failed' }
 $gac="$env:windir/Microsoft.NET/assembly/GAC_MSIL"
 $refs+=@("/r:$fx/System.Runtime.WindowsRuntime.dll","/r:$gac/System.Runtime/v4.0_4.0.0.0__b03f5f7f11d50a3a/System.Runtime.dll","/r:$gac/System.Threading.Tasks/v4.0_4.0.0.0__b03f5f7f11d50a3a/System.Threading.Tasks.dll")
 foreach($name in 'Media','Foundation','Storage'){ $refs+="/r:$env:windir/System32/WinMetadata/Windows.$name.winmd" }
-& "$fx\csc.exe" /nologo /codepage:65001 @refs /resource:Dock.xaml /target:winexe /out:PulseDock.next.exe Dock.cs Logic.cs Media.cs Controls.cs Extras.cs Island.cs Artwork.cs Spectrum.cs
+& "$fx\csc.exe" /nologo /codepage:65001 @refs /resource:Dock.xaml /target:winexe /out:AralShyq.next.exe Dock.cs Logic.cs Media.cs Controls.cs Extras.cs Island.cs Artwork.cs Spectrum.cs
 if ($LASTEXITCODE) { throw 'Build failed' }
-.\PulseDock.next.exe --test | Out-Host
+.\AralShyq.next.exe --test | Out-Host
 if ($LASTEXITCODE) { throw 'Window test failed' }
 Write-Output 'Panel OK'
 
 
 
-try { Copy-Item PulseDock.next.exe PulseDock.exe -Force }
-catch [System.IO.IOException] { Write-Warning "Close PulseDock to replace it. New build is PulseDock.next.exe" }
+try { Copy-Item AralShyq.next.exe AralShyq.exe -Force }
+catch [System.IO.IOException] { Write-Warning "Close AralShyq to replace it. New build is AralShyq.next.exe" }

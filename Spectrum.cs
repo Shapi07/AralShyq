@@ -71,7 +71,7 @@ sealed class OutputMeter {
     public volatile string Status="Starting";
     public volatile int Packets;
     public void Start(){
-        var worker=new Thread(Run){IsBackground=true,Name="PulseDock spectrum"};
+        var worker=new Thread(Run){IsBackground=true,Name="AralShyq spectrum"};
         worker.SetApartmentState(ApartmentState.MTA);
         worker.Start();
     }

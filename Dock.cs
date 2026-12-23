@@ -8,6 +8,10 @@ using System.Windows.Markup;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
+[assembly: AssemblyTitle("AralShyq")]
+[assembly: AssemblyProduct("AralShyq")]
+[assembly: AssemblyFileVersion("0.9.2.0")]
+
 partial class Dock {
     bool testing;
     int ticks;
@@ -24,7 +28,7 @@ partial class Dock {
         var battery=Forms.SystemInformation.PowerStatus;
         float level=battery.BatteryLifePercent;
         Find<TextBlock>("Power").Text=level>=0 && level<=1 && battery.BatteryChargeStatus!=Forms.BatteryChargeStatus.NoSystemBattery
-            ? (battery.PowerLineStatus==Forms.PowerLineStatus.Online ? "⚡ " : "") + Math.Round(level*100)+"%" : "PulseDock";
+            ? (battery.PowerLineStatus==Forms.PowerLineStatus.Online ? "⚡ " : "") + Math.Round(level*100)+"%" : "AralShyq";
         if(end.HasValue && DateTime.UtcNow>=end.Value){
             done=true;
             SelectMode(false);
@@ -147,6 +151,7 @@ partial class Dock {
         Refresh();
         tick.Start();
         if(test){
+            if(win.Title!="AralShyq") throw new Exception("Window title");
             tick.Stop();
             win.Opacity=0;
             win.Show();
@@ -422,12 +427,13 @@ partial class Dock {
         bool probe=args.Length>0 && args[0]=="--media-test";
         bool test=probe || (args.Length>0 && args[0]=="--test");
         bool first;
-        using(var mutex=new System.Threading.Mutex(true,test?"PulseDock.Check":"PulseDock.Main",out first)){
+        // Keep the shared instance guard compatible with earlier builds.
+        using(var mutex=new System.Threading.Mutex(true,test?"AralShyq.Check":"PulseDock.Main",out first)){
             if(!first) return 0;
             try { new Dock().Run(test,probe); return Environment.ExitCode; }
             catch(Exception ex){
                 if(test) Console.Error.WriteLine(ex);
-                else MessageBox.Show(ex.Message,"PulseDock");
+                else MessageBox.Show(ex.Message,"AralShyq");
                 return 1;
             }
         }

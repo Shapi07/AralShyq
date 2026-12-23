@@ -86,7 +86,7 @@ partial class Dock {
                 var props=item.GetDisplayProperties();
                 props.Type=Windows.Media.MediaPlaybackType.Music;
                 props.MusicProperties.Title=name;
-                props.MusicProperties.Artist="PulseDock";
+                props.MusicProperties.Artist="AralShyq";
                 var artwork=await Read(Windows.Storage.StorageFile.GetFileFromPathAsync(art));
                 props.Thumbnail=Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(artwork);
                 item.ApplyDisplayProperties(props);

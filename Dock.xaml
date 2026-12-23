@@ -1,4 +1,4 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="PulseDock" WindowStyle="None" AllowsTransparency="True" Topmost="True" ResizeMode="NoResize" SizeToContent="WidthAndHeight" Background="Transparent" FontFamily="Segoe UI" FontSize="13" Foreground="White" ShowActivated="False">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="AralShyq" WindowStyle="None" AllowsTransparency="True" Topmost="True" ResizeMode="NoResize" SizeToContent="WidthAndHeight" Background="Transparent" FontFamily="Segoe UI" FontSize="13" Foreground="White" ShowActivated="False">
  <Window.Resources>
   <Style TargetType="Button">
    <Setter Property="Foreground" Value="White"/>
@@ -170,7 +170,7 @@
     </StackPanel></Border>
     <StackPanel Name="SearchTools" Visibility="Collapsed">
      <DockPanel Margin="6,6">
-      <Button Name="ClearClips" DockPanel.Dock="Right" Height="30" ToolTip="Очистить историю PulseDock" Foreground="#E3BAC2">Очистить</Button>
+      <Button Name="ClearClips" DockPanel.Dock="Right" Height="30" ToolTip="Очистить историю AralShyq" Foreground="#E3BAC2">Очистить</Button>
       <Border CornerRadius="10" Padding="9,5" Background="#202632" Margin="0,3,4,3">
        <DockPanel>
         <TextBlock FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#71F1CA">&#xE721;</TextBlock>
