@@ -2,7 +2,7 @@
  <Window.Resources>
   <Style TargetType="Button">
    <Setter Property="Foreground" Value="White"/>
-   <Setter Property="Background" Value="#212630"/>
+   <Setter Property="Background" Value="#202328"/>
    <Setter Property="Margin" Value="3"/>
    <Setter Property="Height" Value="36"/>
    <Setter Property="Cursor" Value="Hand"/>
@@ -14,7 +14,7 @@
        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#273D40"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#354247"/></Trigger>
        <Trigger Property="IsPressed" Value="True">
         <Trigger.EnterActions><BeginStoryboard><Storyboard>
          <DoubleAnimation Storyboard.TargetName="Tile" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To=".92" Duration="0:0:0.07"/>
@@ -44,9 +44,15 @@
        </ControlTemplate>
       </Setter.Value></Setter></Style>
  </Window.Resources>
- <Border Name="Shell" ClipToBounds="True" Background="#090C11" BorderBrush="#344047" BorderThickness="1" CornerRadius="21" Padding="5">
+ <Grid Name="Stage">
+ <Border HorizontalAlignment="Center" VerticalAlignment="Top" Name="Shell" ClipToBounds="True" Background="#050609" BorderBrush="#344047" BorderThickness="1" CornerRadius="21" Padding="5">
   <StackPanel>
    <Button Name="Toggle" Height="30" Margin="0" Background="Transparent" ToolTipService.InitialShowDelay="1800" ToolTip="Нажмите для закрепления • Колесо — громкость • Shift — перемещение">
+    <Button.Template>
+     <ControlTemplate TargetType="Button">
+      <Border Background="Transparent" Padding="9,0"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+     </ControlTemplate>
+    </Button.Template>
     <StackPanel Orientation="Horizontal">
      <Grid Name="Mini" Width="0" Opacity="0" ClipToBounds="True">
       <Grid Width="184" HorizontalAlignment="Left">
@@ -79,10 +85,10 @@
      <Border Name="LockMark" Visibility="Collapsed" Background="#193D38" Margin="12,0,0,0" Padding="8,2" CornerRadius="9" VerticalAlignment="Center"><TextBlock FontSize="11" Foreground="#97F9DA">Закреплено</TextBlock></Border>
     </StackPanel>
    </Button>
-   <ScrollViewer Name="Viewport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <ScrollViewer Name="Viewport" HorizontalAlignment="Center" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Name="Body" RenderTransformOrigin="0.5,0" Width="352" Margin="9,7,9,6" Visibility="Collapsed">
     <StackPanel.RenderTransform><ScaleTransform/></StackPanel.RenderTransform>
-    <Border Name="MusicCard" CornerRadius="19" Padding="12" BorderThickness="1" BorderBrush="#324447">
+    <Border Name="MusicCard" CornerRadius="20" Padding="13" BorderThickness="1" BorderBrush="#324447">
      <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#203937" Offset="0"/><GradientStop Color="#1C232B" Offset=".68"/><GradientStop Color="#202431" Offset="1"/></LinearGradientBrush></Border.Background>
      <StackPanel>
       <Grid>
@@ -110,7 +116,7 @@
       </Grid>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" TextElement.FontFamily="Segoe MDL2 Assets" TextElement.FontSize="17">
        <Button Tag="177" Background="Transparent" ToolTip="Предыдущий">&#xE892;</Button>
-       <Button Name="Play" Tag="179" Background="#71F1CA" Foreground="#081C17" Width="51" Height="40" ToolTip="Пуск / пауза">&#xE768;</Button>
+       <Button Name="Play" Tag="179" Background="#71F1CA" Foreground="#081C17" Width="48" Height="40" ToolTip="Пуск / пауза">&#xE768;</Button>
        <Button Tag="176" Background="Transparent" ToolTip="Следующий">&#xE893;</Button>
        <Border Width="1" Height="23" Margin="14,0" Background="#42474D"/>
        <Button Tag="173" Background="Transparent" ToolTip="Звук">&#xE74F;</Button>
@@ -119,7 +125,7 @@
       </StackPanel>
      </StackPanel>
     </Border>
-    <Border Background="#191C22" Margin="0,9,0,3" Padding="6" CornerRadius="16">
+    <Border Background="#15181D" Margin="0,10,0,3" Padding="6" CornerRadius="16">
      <StackPanel>
       <Grid>
        <StackPanel Orientation="Horizontal">
@@ -157,7 +163,7 @@
       <CheckBox Name="Shake" Foreground="#D0DBE2" VerticalAlignment="Center">Встряхивание мыши</CheckBox>
      </DockPanel>
      <TextBlock Foreground="#8DEBCE" HorizontalAlignment="Center" Text="Перетащите папку или .exe на панель"/>
-     <CheckBox Name="Notch" Margin="12,8" Foreground="#D0DBE2">Вырез у верхнего края</CheckBox>
+     <CheckBox Name="Notch" Margin="12,8" Foreground="#D0DBE2">Режим MacBook</CheckBox>
      <CheckBox Name="Hover" IsChecked="True" Margin="12,8" Foreground="#D0DBE2">Раскрывать при наведении</CheckBox>
      <TextBlock Name="Hint" Text="Ctrl + Alt + D  ·  Колесо над часами — громкость" HorizontalAlignment="Center" Foreground="#AFB7C4" Margin="4,7" FontSize="12"/>
     </StackPanel></Border>
@@ -180,4 +186,5 @@
    </ScrollViewer>
   </StackPanel>
  </Border>
+ </Grid>
 </Window>

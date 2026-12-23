@@ -19,7 +19,7 @@ partial class Dock {
         if(!over) manualClose=false;
         if(over && (Expanded || manualClose || Find<CheckBox>("Hover").IsChecked!=true)) return;
         if(!over && !temporary) return;
-        hoverDelay.Interval=TimeSpan.FromMilliseconds(over?115:390);
+        hoverDelay.Interval=TimeSpan.FromMilliseconds(over?95:330);
         hoverDelay.Start();
     }
     void HoverTick(){
@@ -165,15 +165,42 @@ partial class Dock {
         leading.BeginAnimation(GradientStop.ColorProperty,shade);
         move.BeginAnimation(TranslateTransform.XProperty,slide);
     }
+    bool Docked {
+        get { return Find<CheckBox>("Notch").IsChecked==true && edge!="West" && edge!="East" && !top.HasValue; }
+    }
     void ShapeIsland(){
-        bool docked=Find<CheckBox>("Notch").IsChecked==true && edge!="West" && edge!="East" && !top.HasValue;
+        bool docked=Docked;
         var shell=Find<Border>("Shell");
         if(docked==(shell.CornerRadius.TopLeft==0)) return;
-        shell.CornerRadius=docked?new CornerRadius(0,0,19,19):new CornerRadius(21);
-        shell.BorderThickness=docked?new Thickness(1,0,1,1):new Thickness(1);
-        shell.Padding=docked?new Thickness(5,4,5,6):new Thickness(5);
+        shell.CornerRadius=docked?new CornerRadius(0):new CornerRadius(21);
+        shell.BorderThickness=docked?new Thickness(0):new Thickness(1);
+        shell.Padding=docked?new Thickness(16,4,16,6):new Thickness(5);
+        ClipNotch();
+    }
+    void ClipNotch(){
+        var shell=Find<Border>("Shell");
+        if(!Docked){shell.Clip=null;return;}
+        double w=shell.ActualWidth,h=shell.ActualHeight;
+        if(w<80 || h<30) return;
+        const double lip=10;
+        double r=15+10*Math.Min(1,(h-30)/235);
+        var outline=new StreamGeometry();
+        using(var path=outline.Open()){
+            path.BeginFigure(new Point(0,0),true,true);
+            path.LineTo(new Point(w,0),false,false);
+            path.BezierTo(new Point(w-6,0),new Point(w-lip,3),new Point(w-lip,lip),false,true);
+            path.LineTo(new Point(w-lip,h-r),false,false);
+            path.BezierTo(new Point(w-lip,h-.34*r),new Point(w-lip-.34*r,h),new Point(w-lip-r,h),false,true);
+            path.LineTo(new Point(lip+r,h),false,false);
+            path.BezierTo(new Point(lip+.34*r,h),new Point(lip,h-.34*r),new Point(lip,h-r),false,true);
+            path.LineTo(new Point(lip,lip),false,false);
+            path.BezierTo(new Point(lip,3),new Point(6,0),new Point(0,0),false,true);
+        }
+        outline.Freeze();
+        shell.Clip=outline;
     }
     void SetupIsland(){
+        Find<Border>("Shell").SizeChanged+=delegate {ClipNotch();};
         win.MouseEnter+=delegate { if(!testing || motionTest) Pointer(true); };
         win.MouseLeave+=delegate { if(!testing || motionTest) Pointer(false); };
         hoverDelay.Tick+=delegate { HoverTick(); };
@@ -181,7 +208,7 @@ partial class Dock {
         var notch=Find<CheckBox>("Notch");
         notch.Checked+=delegate { HandleAction("North"); };
         notch.Unchecked+=delegate { Center(); };
-        if(!testing && !top.HasValue) notch.IsChecked=true;
+        if(!testing) notch.IsChecked=true;
         Find<CheckBox>("Hover").Unchecked+=delegate {hoverDelay.Stop(); temporary=false; Mark();};
         Find<Button>("Toggle").PreviewMouseWheel+=(s,e)=>{
             byte key=(byte)(e.Delta>0?175:174);

@@ -37,6 +37,9 @@ partial class Dock {
         hoverDelay.Stop();
         var body=Find<StackPanel>("Body");
         var view=Find<ScrollViewer>("Viewport");
+        var shell=Find<Border>("Shell");
+        var stage=Find<Grid>("Stage");
+        double startWidth=shell.ActualWidth,startHeight=shell.ActualHeight;
         bool open=!Expanded;
         int id=++transition;
         temporary=false;
@@ -65,6 +68,10 @@ partial class Dock {
             if(transition!=id) return;
             if(!open) body.Visibility=Visibility.Collapsed;
             closing=false;
+            stage.Width=stage.Height=double.NaN;
+            view.Width=view.Height=double.NaN;
+            shell.BeginAnimation(FrameworkElement.WidthProperty,null);
+            shell.BeginAnimation(FrameworkElement.HeightProperty,null);
             Mark();
             view.BeginAnimation(FrameworkElement.WidthProperty,null);
             view.BeginAnimation(FrameworkElement.HeightProperty,null);
@@ -74,6 +81,34 @@ partial class Dock {
             body.RenderTransform.BeginAnimation(ScaleTransform.ScaleXProperty,null);
         };
         if(!motionTest && (testing || !SystemParameters.ClientAreaAnimation)){ finish(); return; }
+        if(Docked){
+            // One fixed, transparent host avoids recentering the native window every frame.
+            double wide=370+shell.Padding.Left+shell.Padding.Right;
+            double cap=header.Height+shell.Padding.Top+shell.Padding.Bottom;
+            stage.Width=wide;
+            stage.Height=full+cap;
+            view.Width=370;
+            view.Height=full;
+            var span=TimeSpan.FromMilliseconds(open?370:285);
+            var widen=new DoubleAnimation(startWidth,open?wide:small+shell.Padding.Left+shell.Padding.Right,span){
+                EasingFunction=open?(IEasingFunction)new QuarticEase{EasingMode=EasingMode.EaseOut}:new SineEase{EasingMode=EasingMode.EaseInOut}
+            };
+            var drop=new DoubleAnimation(startHeight,open?full+cap:cap,span){
+                EasingFunction=new CubicEase{EasingMode=open?EasingMode.EaseOut:EasingMode.EaseInOut}
+            };
+            drop.Completed+=delegate {finish();};
+            shell.BeginAnimation(FrameworkElement.WidthProperty,widen);
+            shell.BeginAnimation(FrameworkElement.HeightProperty,drop);
+            var fade=new DoubleAnimation(opacity,open?1:0,TimeSpan.FromMilliseconds(open?260:190)){
+                EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}
+            };
+            body.BeginAnimation(UIElement.OpacityProperty,fade);
+            double initial=Math.Max(.25,(startWidth-shell.Padding.Left-shell.Padding.Right)/370);
+            var zoom=new DoubleAnimation(initial,open?1:small/370,span){EasingFunction=widen.EasingFunction};
+            body.RenderTransform.BeginAnimation(ScaleTransform.ScaleXProperty,zoom);
+            body.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty,zoom);
+            return;
+        }
         var time=TimeSpan.FromMilliseconds(open?320:235);
         var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
         var curve=new SineEase{EasingMode=EasingMode.EaseInOut};

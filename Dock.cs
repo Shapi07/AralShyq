@@ -120,7 +120,7 @@ partial class Dock {
     void Run(bool test, bool probe, Action inspect=null){
         using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Dock.xaml"))
             win=(Window)XamlReader.Load(stream);
-        if(!test && Process.GetProcessesByName("DynamicIslandWin").Length>0) top=SystemParameters.WorkArea.Top+90;
+
         win.PreviewMouseLeftButtonDown+=(s,e)=>{
             if((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Shift)==0) return;
             e.Handled=true;
@@ -344,6 +344,35 @@ partial class Dock {
             }
             ApplySpectrum(new double[5],1500);
             if(levels[2]!=0) throw new Exception("Meter decay");
+            var shell=Find<Border>("Shell");
+            if(shell.Clip==null) throw new Exception("Missing notch shoulders");
+            double narrow=shell.ActualWidth;
+            double midScreen=SystemParameters.WorkArea.Left+SystemParameters.WorkArea.Width/2;
+            int count=0;
+            double maxShift=0,maxTop=0,maxGap=0;
+            var motion=Stopwatch.StartNew();
+            double last=0;
+            EventHandler trace=delegate {
+                double now=motion.Elapsed.TotalMilliseconds;
+                if(last>0) maxGap=Math.Max(maxGap,now-last);
+                last=now;
+                var point=shell.TranslatePoint(new Point(shell.ActualWidth/2,0),win);
+                maxShift=Math.Max(maxShift,Math.Abs(win.Left+point.X-midScreen));
+                maxTop=Math.Max(maxTop,Math.Abs(win.Top+point.Y-SystemParameters.WorkArea.Top));
+                count++;
+            };
+            System.Windows.Media.CompositionTarget.Rendering+=trace;
+            Pointer(true);
+            pump(260);
+            if(shell.ActualWidth<=narrow || shell.ActualHeight<50) throw new Exception("Notch does not expand");
+            pump(410);
+            System.Windows.Media.CompositionTarget.Rendering-=trace;
+            Console.WriteLine("Notch: {0} render events, worst gap {1:0.0} ms, drift {2:0.0}/{3:0.0} DIP",count,maxGap,maxShift,maxTop);
+            if(maxShift>2 || maxTop>1 || !Expanded || !temporary) throw new Exception("Notch drift");
+            Preview("preview-open.png");
+            Pointer(false);
+            pump(810);
+            if(Expanded || Math.Abs(shell.ActualWidth-narrow)>1) throw new Exception("Notch collapse");
             Find<CheckBox>("Notch").IsChecked=false;
             TogglePanel();
             pump(400);
@@ -355,6 +384,24 @@ partial class Dock {
             pump(390);
             if(Math.Abs(win.ActualWidth-small)>1) throw new Exception("Pause");
             Console.WriteLine("Mini playback, title change, hover, pause OK");
+            Present(false,"Сейчас тихо","Запустите музыку или видео",null);
+            Find<CheckBox>("Notch").IsChecked=true;
+            pump(620);
+            Preview("preview-idle.png");
+            Pointer(true);
+            pump(230);
+            Preview("preview-mid.png");
+            pump(400);
+            double openWidth=shell.ActualWidth;
+            Pointer(false);
+            pump(415);
+            Pointer(true);
+            pump(580);
+            if(!Expanded || !temporary || Math.Abs(shell.ActualWidth-openWidth)>1) throw new Exception("Notch reversal");
+            Pointer(false);
+            pump(800);
+            if(Expanded || shell.ActualHeight>42) throw new Exception("Notch idle");
+            Console.WriteLine("Idle notch and reverse on re-entry OK");
             Console.WriteLine("Motion OK");
             win.Close();
         } else new Application().Run(win);
