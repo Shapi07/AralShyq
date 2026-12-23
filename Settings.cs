@@ -256,7 +256,7 @@ partial class Dock {
             Switch("scroll","Прокрутка названий|Атауларды айналдыру|Scroll track titles",true);break;
         case 5:
             Switch("clockWidget","Часы на рабочем столе|Жұмыс үстеліндегі сағат|Desktop clock",false);
-            Choice("face","Стиль часов|Сағат стилі|Clock style","Minimal","Retro Flip","Mono","Mond");
+            Choice("face","Стиль часов|Сағат стилі|Clock style","Minimal","Retro Flip","Mono","Mond","Aurora","Noir","Sunset");
             Card("↔   70 – 160%","Перетащите часы мышью. Масштаб меняется колёсиком.|Сағатты сүйреңіз. Дөңгелекпен өлшемін өзгертіңіз.|Drag to move. Scroll to resize.");
             Switch("battery","Заряд батареи|Батарея заряды|Battery",true);
             Switch("apps","Ярлыки приложений|Қолданба белгішелері|App shortcuts",true);
@@ -268,17 +268,17 @@ partial class Dock {
                 .Children.Add(Chip("Очистить|Тазалау|Clear",false,delegate{ClearHistory();}));break;
         case 7:
             Switch("launcher","Панель AralShyq Dock|AralShyq Dock тақтасы|AralShyq Dock",false);
-            Card("Windows","Dock поверх окон. Панель Windows остаётся доступной. Добавляйте ярлыки, перетаскивая их на остров.|Dock терезелер үстінде. Windows тақтасы қолжетімді. Таңбашаларды аралға сүйреңіз.|Dock floats above windows. The Windows taskbar stays available. Drag shortcuts to the island.");
+            Card("Windows","Dock скрывает панель Windows на этом экране. Чтобы вернуть её, выключите Dock или нажмите последнюю кнопку на нём.|Dock осы экрандағы Windows тақтасын жасырады. Қайтару үшін Dock-ты өшіріңіз немесе соңғы батырманы басыңыз.|Dock hides the Windows taskbar on this display. Turn Dock off or click its last button to restore it.");
             Choice("dockStyle","Форма|Пішін|Style","Island","Notch");
             Choice("side","Положение Dock|Dock орны|Dock position","Снизу|Төменде|Bottom","Слева|Сол жақ|Left","Справа|Оң жақ|Right");
             Choice("dockSize","Размер Dock|Dock өлшемі|Dock size","100%","85%","115%","130%");
             Switch("task","Значок на панели задач|Тапсырмалар тақтасының белгішесі|Show taskbar icon",false);
-            Card("AralShyq","Значок в трее остаётся доступен. Правый клик открывает меню.|Белгіше жүйелік науада қалады. Оң жақ батырма мәзірді ашады.|The tray icon stays available. Right-click for the menu.");break;
+            Card("AralShyq","Первая кнопка Dock открывает настройки.|Dock тақтасының бірінші батырмасы баптауларды ашады.|The first Dock button opens settings.");break;
         case 8:
             Choice("zoom","Масштаб острова|Арал өлшемі|Island scale","100%","90%","110%","120%");
             Choice("font","Название трека и часы|Ән атауы мен сағат|Track title & clock","M","S","L");break;
         case 9:Choice("lang","Настройки и навигация|Баптаулар мен мәзір|Settings & navigation","Русский","Қазақша","English");break;
-        case 10:Card("AralShyq  0.14.0","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
+        case 10:Card("AralShyq  0.15.0","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
         case 11:
             Card("Ctrl + Alt + D","Показать или свернуть остров|Аралды ашу немесе жабу|Toggle the island");
             Card("GitHub Issues").Children.Add(Link("Сообщить об ошибке|Қате туралы хабарлау|Report a bug","/issues/new"));break;

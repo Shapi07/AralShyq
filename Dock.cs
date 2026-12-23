@@ -10,7 +10,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("AralShyq")]
 [assembly: AssemblyProduct("AralShyq")]
-[assembly: AssemblyFileVersion("0.14.0.0")]
+[assembly: AssemblyFileVersion("0.15.0.0")]
 
 partial class Dock {
     bool testing;
@@ -114,8 +114,8 @@ partial class Dock {
         win.Left=Math.Max(r.Left,Math.Min(r.Right-win.ActualWidth,(centerX ?? r.Left+r.Width/2)-win.ActualWidth/2));
         win.Top=Math.Max(r.Top,Math.Min(r.Bottom-win.ActualHeight,top ?? r.Top+(Find<CheckBox>("Notch").IsChecked==true?0:8)));
     }
-    void Preview(string filename){
-        var view=(FrameworkElement)win.Content;
+    void Preview(string filename,Window target=null){
+        var view=(FrameworkElement)(target??win).Content;
         var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth*2),(int)Math.Ceiling(view.ActualHeight*2),192,192,System.Windows.Media.PixelFormats.Pbgra32);
         bitmap.Render(view);
         var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();
@@ -449,8 +449,8 @@ partial class Dock {
             pump(400);
             if(win.ActualWidth>385 || Find<Grid>("Mini").ActualWidth>1) throw new Exception("Duplicate header");
             TogglePanel();
-            pump(400);
-            if(Math.Abs(win.ActualWidth-musicWidth)>1) throw new Exception("Mini restore");
+            for(int n=0;n<16 && (closing || Math.Abs(win.ActualWidth-musicWidth)>1);n++)pump(60);
+            if(closing || Math.Abs(win.ActualWidth-musicWidth)>1) throw new Exception("Mini restore "+win.ActualWidth+" expected "+musicWidth);
             var beforePause=ShellColor();
             Present(false,"Полярное сияние — вечерняя версия","Северный ветер",cool,paused:true);
             pump(600);
@@ -501,6 +501,8 @@ partial class Dock {
         } else new Application().Run(win);
     }
     [STAThread] static int Main(string[] args){
+        if(args.Length==2 && args[0]=="--guard-bar")return GuardBar(args[1]);
+        if(args.Length==1 && args[0]=="--test-taskbar")return TaskbarTest();
         bool probe=args.Length>0 && args[0]=="--media-test";
         bool test=probe || (args.Length>0 && args[0]=="--test");
         bool first;
