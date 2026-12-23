@@ -8,6 +8,34 @@ using Windows.Foundation;
 
 partial class Dock {
     GlobalSystemMediaTransportControlsSessionManager manager;
+    GlobalSystemMediaTransportControlsSession seekSession;
+    bool dragging;
+    void SetupSeek(){
+        var bar=Find<Grid>("SeekBar");
+        bar.MouseLeftButtonDown+=(s,e)=>{
+            if(seekSession==null) return;
+            dragging=bar.CaptureMouse();
+            PreviewSeek(e.GetPosition(bar).X);
+        };
+        bar.MouseMove+=(s,e)=>{ if(dragging) PreviewSeek(e.GetPosition(bar).X); };
+        bar.LostMouseCapture+=delegate { dragging=false; };
+        bar.MouseLeftButtonUp+=async (s,e)=>{
+            if(!dragging) return;
+            double ratio=e.GetPosition(bar).X/bar.ActualWidth;
+            bar.ReleaseMouseCapture();
+            var target=seekSession;
+            if(target==null) return;
+            try {
+                var timeline=target.GetTimelineProperties();
+                long ticks=Logic.Seek(timeline.StartTime.Ticks,timeline.EndTime.Ticks,ratio);
+                if(!await Read(target.TryChangePlaybackPositionAsync(ticks))) Message("Плеер отклонил перемотку");
+            } catch(Exception){ Message("Перемотка недоступна"); }
+        };
+    }
+    void PreviewSeek(double x){
+        double width=Find<Grid>("SeekBar").ActualWidth;
+        Find<Border>("Progress").Width=Math.Min(width,Math.Max(0,x));
+    }
     bool loading;
     string lastTrack;
 
@@ -26,9 +54,17 @@ partial class Dock {
         try {
             if(manager==null) manager=await Read(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
             var session=manager.GetCurrentSession();
+            var bar=Find<Grid>("SeekBar");
+            Find<System.Windows.Shapes.Path>("Wave").Visibility=session==null?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
+            seekSession=null;
+            bar.Cursor=null;
+            Find<Grid>("Times").Visibility=System.Windows.Visibility.Collapsed;
             if(testing) Console.WriteLine(session==null?"Media API OK, idle":"Session available");
             var cover=Find<ImageBrush>("Cover");
             if(session==null){
+                bar.Opacity=0;
+                bar.IsHitTestVisible=false;
+                bar.Height=12;
                 lastTrack=null;
                 cover.ImageSource=null;
                 Find<TextBlock>("Track").Text="Сейчас тихо";
@@ -43,7 +79,19 @@ partial class Dock {
             double length=(line.EndTime-line.StartTime).TotalSeconds;
             double position=(line.Position-line.StartTime).TotalSeconds;
             if(playing) position+=(DateTimeOffset.UtcNow-line.LastUpdatedTime).TotalSeconds;
-            Find<Border>("Progress").Width=length>0 ? 326*Math.Max(0,Math.Min(1,position/length)) : 0;
+            bar.Opacity=length>0?1:0;
+            bar.Height=length>0?20:12;
+            bar.IsHitTestVisible=length>0;
+            if(length>0){
+                if(session.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled){
+                    seekSession=session;
+                    bar.Cursor=System.Windows.Input.Cursors.Hand;
+                }
+                Find<Grid>("Times").Visibility=System.Windows.Visibility.Visible;
+                Find<TextBlock>("Elapsed").Text=Logic.Duration(Math.Min(length,position));
+                Find<TextBlock>("Length").Text=Logic.Duration(length);
+            }
+            if(!dragging) PreviewSeek(length>0 ? bar.ActualWidth*position/length : 0);
             var data=await Read(session.TryGetMediaPropertiesAsync());
             Find<TextBlock>("Track").Text=string.IsNullOrWhiteSpace(data.Title) ? "Медиаплеер" : data.Title;
             Find<TextBlock>("Artist").Text=string.IsNullOrWhiteSpace(data.Artist) ? (playing?"Воспроизведение":"На паузе") : data.Artist;
@@ -77,6 +125,3 @@ partial class Dock {
         } finally { loading=false; }
     }
 }
-
-
-

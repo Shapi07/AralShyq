@@ -1,0 +1,90 @@
+using System.Windows.Controls.Primitives;
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+
+partial class Dock {
+    readonly Stopwatch watch=new Stopwatch();
+    bool watchMode;
+    TimeSpan? paused;
+    string edge;
+    DateTime hideMessage;
+    void Message(string text){
+        var label=Find<TextBlock>("Status");
+        label.Text=text;
+        label.Visibility=Visibility.Visible;
+        hideMessage=DateTime.UtcNow.AddSeconds(3);
+    }
+    void DisplayTime(){
+        if(DateTime.UtcNow>hideMessage) Find<TextBlock>("Status").Visibility=Visibility.Collapsed;
+        var remaining=end.HasValue ? end.Value-DateTime.UtcNow : paused;
+        bool actions=watchMode || remaining.HasValue || done;
+        Find<UniformGrid>("Presets").Visibility=actions ? Visibility.Collapsed : Visibility.Visible;
+        Find<UniformGrid>("Actions").Visibility=actions ? Visibility.Visible : Visibility.Collapsed;
+        var pause=Find<Button>("Pause");
+        pause.IsEnabled=watchMode || !done;
+        pause.Content=watchMode ? (watch.IsRunning?"Пауза":watch.ElapsedTicks>0?"Продолжить":"Старт") : done?"Готово":paused.HasValue?"Продолжить":"Пауза";
+        string countdown=Logic.Left(remaining.GetValueOrDefault().TotalSeconds);
+        string elapsed=Logic.Duration(watch.Elapsed.TotalSeconds);
+        Find<TextBlock>("TimeValue").Text=watchMode ? elapsed : countdown;
+        Find<TextBlock>("Clock").Text=done?"Готово":remaining.HasValue?(paused.HasValue?"Ⅱ ":"")+countdown:watch.IsRunning?elapsed:DateTime.Now.ToString("HH:mm");
+    }
+    void SelectMode(bool stopwatch){
+        watchMode=stopwatch;
+        foreach(string name in new[]{"TimerTab","WatchTab"}){
+            var b=Find<Button>(name);
+            bool active=(name=="WatchTab")==watchMode;
+            b.Background=active?new SolidColorBrush(Color.FromRgb(37,70,63)):Brushes.Transparent;
+            b.Foreground=active?new SolidColorBrush(Color.FromRgb(128,245,212)):Brushes.White;
+        }
+        DisplayTime();
+    }
+    bool HandleAction(string name){
+        switch(name){
+            case "TimerTab": case "WatchTab": SelectMode(name=="WatchTab"); break;
+            case "Pause":
+                if(watchMode){ if(watch.IsRunning) watch.Stop(); else watch.Start(); }
+                else if(end.HasValue){ paused=end.Value-DateTime.UtcNow; end=null; }
+                else if(paused.HasValue){ end=DateTime.UtcNow+paused.Value; paused=null; }
+                break;
+            case "Reset":
+                if(watchMode) watch.Reset();
+                else { end=null; paused=null; done=false; }
+                break;
+            case "Position":
+                var panel=Find<StackPanel>("Placement");
+                panel.Visibility=panel.IsVisible?Visibility.Collapsed:Visibility.Visible;
+                break;
+            case "West": case "East": case "North":
+                edge=name;
+                centerX=top=null;
+                Center();
+                break;
+            default:return false;
+        }
+        DisplayTime();
+        return true;
+    }
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
+    void SetupKey(){
+        var hwnd=new WindowInteropHelper(win).Handle;
+        if(!RegisterHotKey(hwnd,1,0x4003,0x44)){
+            Find<TextBlock>("Hint").Text="Ctrl + Alt + D уже используется";
+            return;
+        }
+        HwndSource.FromHwnd(hwnd).AddHook(KeyMessage);
+        win.Closing+=delegate {UnregisterHotKey(hwnd,1);};
+    }
+    IntPtr KeyMessage(IntPtr hwnd,int msg,IntPtr id,IntPtr data,ref bool handled){
+        if(msg==0x312 && id.ToInt32()==1){
+            handled=true;
+            Find<Button>("Toggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        return IntPtr.Zero;
+    }
+}

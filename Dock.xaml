@@ -32,7 +32,8 @@
    </Button>
    <StackPanel Name="Body" RenderTransformOrigin="0.5,0" Width="352" Margin="9,7,9,6" Visibility="Collapsed">
     <StackPanel.RenderTransform><ScaleTransform/></StackPanel.RenderTransform>
-    <Border CornerRadius="17" Padding="12" Background="#20252B">
+    <Border CornerRadius="17" Padding="12">
+     <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#203937" Offset="0"/><GradientStop Color="#1C232B" Offset=".68"/><GradientStop Color="#202431" Offset="1"/></LinearGradientBrush></Border.Background>
      <StackPanel>
       <Grid>
        <Border HorizontalAlignment="Left" Width="54" Height="54" CornerRadius="12" Background="#193F3C">
@@ -46,9 +47,15 @@
         <TextBlock Name="Artist" Foreground="#B5BEC9" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Text="Запустите музыку или видео"/>
        </StackPanel>
       </Grid>
-      <Grid Height="3" Margin="1,12,1,9">
+      <Path Name="Wave" Stroke="#69D9BC" Opacity=".66" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Right" Margin="0,-54,4,0" VerticalAlignment="Center" Data="M1 13 v4 M7 9 v12 M13 4 v22 M19 11 v8 M25 7 v16 M31 1 v28 M37 6 v18 M43 12 v6 M49 10 v10 M55 13 v4"/>
+      <Grid Name="SeekBar" Background="Transparent" Height="12" Opacity="0" IsHitTestVisible="False" Margin="1,4,1,0">
+       <Grid Height="4">
        <Border Background="#40474D" CornerRadius="2"/>
        <Border Name="Progress" Background="#71F1CA" HorizontalAlignment="Left" CornerRadius="2" Width="0"/>
+       </Grid>
+      </Grid>
+      <Grid Name="Times" Visibility="Collapsed" TextElement.FontSize="11" TextElement.Foreground="#B5BEC9">
+       <TextBlock Name="Elapsed"/><TextBlock Name="Length" HorizontalAlignment="Right"/>
       </Grid>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" TextElement.FontFamily="Segoe MDL2 Assets" TextElement.FontSize="17">
        <Button Tag="177" Background="Transparent" ToolTip="Предыдущий">&#xE892;</Button>
@@ -61,13 +68,24 @@
       </StackPanel>
      </StackPanel>
     </Border>
-    <DockPanel Margin="6,14,6,5">
-     <TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#71F1CA" VerticalAlignment="Center" Margin="0,0,8,0">&#xE916;</TextBlock>
-     <TextBlock Name="Status" FontWeight="SemiBold">Таймер</TextBlock>
-    </DockPanel>
-    <UniformGrid Rows="1">
-     <Button Tag="5">5 мин</Button><Button Tag="15">15 мин</Button><Button Tag="25">25 мин</Button><Button Name="Reset" Foreground="#C0C7D2">Сброс</Button>
-    </UniformGrid>
+    <Border Background="#191C22" Margin="0,9,0,3" Padding="6" CornerRadius="16">
+     <StackPanel>
+      <Grid>
+       <StackPanel Orientation="Horizontal">
+        <Button Name="TimerTab" Height="30" Background="#25463F" Foreground="#80F5D4">Таймер</Button>
+        <Button Name="WatchTab" Height="30" Background="Transparent">Секундомер</Button>
+       </StackPanel>
+       <TextBlock Name="TimeValue" Text="00:00" FontWeight="SemiBold" FontSize="20" Margin="0,0,10,0" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+      </Grid>
+      <UniformGrid Rows="1" Name="Presets">
+       <Button Tag="5">5 мин</Button><Button Tag="15">15 мин</Button><Button Tag="25">25 мин</Button><Button Tag="45">45 мин</Button>
+      </UniformGrid>
+      <UniformGrid Rows="1" Name="Actions" Visibility="Collapsed">
+       <Button Name="Pause" Background="#225445">Пауза</Button><Button Name="Reset">Сброс</Button>
+      </UniformGrid>
+     </StackPanel>
+    </Border>
+    <TextBlock Name="Status" Foreground="#8EEAD3" Visibility="Collapsed" Margin="6,3"/>
     <Grid Margin="0,6,0,4">
      <Grid.ColumnDefinitions><ColumnDefinition Width="105"/><ColumnDefinition/><ColumnDefinition Width="109"/></Grid.ColumnDefinitions>
      <Button Tag="explorer.exe"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#F7C878" VerticalAlignment="Center" Margin="0,0,7,0">&#xE838;</TextBlock><TextBlock>Файлы</TextBlock></StackPanel></Button>
@@ -76,6 +94,7 @@
     </Grid>
     <DockPanel Margin="5,3">
      <Button Name="Quit" DockPanel.Dock="Right" Background="Transparent" Foreground="#B8BDCA">Выход</Button>
+     <Button Name="Position" DockPanel.Dock="Right" Background="Transparent" FontFamily="Segoe MDL2 Assets" ToolTip="Положение панели">&#xE713;</Button>
      <CheckBox Name="History" VerticalAlignment="Center" Foreground="#D5DBE3" ToolTip="До 10 текстов в памяти, включая пароли. Отключение очищает список.">
       <CheckBox.Template>
        <ControlTemplate TargetType="CheckBox">
@@ -92,10 +111,12 @@
       </CheckBox.Template>
      </CheckBox>
     </DockPanel>
+    <StackPanel Name="Placement" Visibility="Collapsed">
+     <UniformGrid Rows="1"><Button Name="West">Слева</Button><Button Name="North">Сверху</Button><Button Name="East">Справа</Button></UniformGrid>
+     <TextBlock Name="Hint" Text="Ctrl + Alt + D  ·  раскрыть или свернуть" HorizontalAlignment="Center" Foreground="#AFB7C4" Margin="4,7"/>
+    </StackPanel>
     <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto"><StackPanel Name="Clips"/></ScrollViewer>
    </StackPanel>
   </StackPanel>
  </Border>
 </Window>
-
-

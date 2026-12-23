@@ -27,10 +27,11 @@ partial class Dock {
             ? (battery.PowerLineStatus==Forms.PowerLineStatus.Online ? "⚡ " : "") + Math.Round(level*100)+"%" : "PulseDock";
         if(end.HasValue && DateTime.UtcNow>=end.Value){
             done=true;
+            SelectMode(false);
             end=null;
             System.Media.SystemSounds.Exclamation.Play();
         }
-        Find<TextBlock>("Clock").Text=done ? "Готово" : end.HasValue ? Logic.Left((end.Value-DateTime.UtcNow).TotalSeconds) : DateTime.Now.ToString("HH:mm");
+        DisplayTime();
         if(Find<CheckBox>("History").IsChecked!=true) return;
         uint current=GetClipboardSequenceNumber();
         if(sequence==current) return;
@@ -53,8 +54,8 @@ partial class Dock {
             button.Click+=delegate {
                 try {
                     Clipboard.SetText(value);
-                    Find<TextBlock>("Status").Text="Скопировано";
-                } catch(ExternalException){ Find<TextBlock>("Status").Text="Буфер занят"; }
+                    Message("Скопировано");
+                } catch(ExternalException){ Message("Буфер занят"); }
             };
             panel.Children.Add(button);
         }
@@ -63,7 +64,7 @@ partial class Dock {
     void Click(object sender, RoutedEventArgs e){
         var button=e.Source as Button;
         if(button==null) return;
-        var status=Find<TextBlock>("Status");
+
         if(button.Name=="Quit"){ win.Close(); return; }
         if(button.Name=="Toggle"){
             var body=Find<StackPanel>("Body");
@@ -80,23 +81,17 @@ partial class Dock {
             }
             return;
         }
-        if(button.Name=="Reset"){
-            end=null;
-            done=false;
-            status.Text="Таймер";
-            Refresh();
-            return;
-        }
+        if(HandleAction(button.Name)) return;
         string tag=button.Tag as string;
         if(tag==null) return;
         byte code;
         if(!byte.TryParse(tag,out code)){
             try { Process.Start(System.IO.Path.Combine(Environment.GetFolderPath(tag=="explorer.exe" ? Environment.SpecialFolder.Windows : Environment.SpecialFolder.System),tag)); }
-            catch(System.ComponentModel.Win32Exception){ status.Text="Не удалось открыть программу"; }
+            catch(System.ComponentModel.Win32Exception){ Message("Не удалось открыть программу"); }
         } else if(code<60){
             end=DateTime.UtcNow.AddMinutes(code);
             done=false;
-            status.Text="Таймер · "+code+" мин";
+            paused=null;
             Refresh();
         } else {
             keybd_event(code,0,1,UIntPtr.Zero);
@@ -107,6 +102,11 @@ partial class Dock {
     double? centerX, top;
     void Center(){
         Rect r=SystemParameters.WorkArea;
+        if(edge=="West" || edge=="East"){
+            win.Left=edge=="West" ? r.Left+8 : r.Right-win.ActualWidth-8;
+            win.Top=r.Top+Math.Max(0,(r.Height-win.ActualHeight)/2);
+            return;
+        }
         win.Left=Math.Max(r.Left,Math.Min(r.Right-win.ActualWidth,(centerX ?? r.Left+r.Width/2)-win.ActualWidth/2));
         win.Top=Math.Max(r.Top,Math.Min(r.Bottom-win.ActualHeight,top ?? r.Top+8));
     }
@@ -117,6 +117,7 @@ partial class Dock {
         win.PreviewMouseLeftButtonDown+=(s,e)=>{
             if((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Shift)==0) return;
             e.Handled=true;
+            edge=null;
             win.DragMove();
             centerX=win.Left+win.ActualWidth/2;
             top=win.Top;
@@ -125,6 +126,8 @@ partial class Dock {
         win.SizeChanged+=delegate { Center(); };
         win.AddHandler(Button.ClickEvent,new RoutedEventHandler(Click));
         testing=test;
+        if(!test) win.SourceInitialized+=delegate {SetupKey();};
+        SetupSeek();
         win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape) Find<StackPanel>("Body").Visibility=Visibility.Collapsed;};
         var check=Find<CheckBox>("History");
         check.Checked+=delegate { sequence=GetClipboardSequenceNumber(); };
@@ -154,6 +157,27 @@ partial class Dock {
             for(int i=0;i<2;i++){
                 Find<Button>("Toggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 win.UpdateLayout();
+                if(i==0){
+                    var preset=(Button)Find<System.Windows.Controls.Primitives.UniformGrid>("Presets").Children[0];
+                    preset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    HandleAction("Pause");
+                    if(!paused.HasValue || paused.Value.TotalMinutes>5 || end.HasValue) throw new Exception("Pause");
+                    HandleAction("WatchTab");
+                    HandleAction("Pause");
+                    if(!watch.IsRunning || !paused.HasValue) throw new Exception("Concurrent timers");
+                    HandleAction("Reset");
+                    HandleAction("TimerTab");
+                    HandleAction("Pause");
+                    if(!end.HasValue || paused.HasValue || watch.IsRunning) throw new Exception("Resume");
+                    HandleAction("Reset");
+                    HandleAction("West");
+                    if(Math.Abs(win.Left-SystemParameters.WorkArea.Left-8)>1) throw new Exception("Left");
+                    HandleAction("East");
+                    Console.WriteLine("Right gap {0}",SystemParameters.WorkArea.Right-win.Left-win.ActualWidth);
+                    if(Math.Abs(win.Left+win.ActualWidth-SystemParameters.WorkArea.Right+8)>1) throw new Exception("Right");
+                    HandleAction("North");
+                    win.UpdateLayout();
+                }
                 var view=(FrameworkElement)win.Content;
                 var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth*2),(int)Math.Ceiling(view.ActualHeight*2),192,192,System.Windows.Media.PixelFormats.Pbgra32);
                 bitmap.Render(view);
@@ -181,8 +205,3 @@ partial class Dock {
         }
     }
 }
-
-
-
-
-
