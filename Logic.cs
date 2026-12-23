@@ -20,3 +20,23 @@ class Logic {
         return string.Format("{0:00}:{1:00}",n/60,n%60);
     }
 }
+class Shake {
+    int anchor, direction, turns;
+    long start, cooldown;
+    public bool Move(int x,long now){
+        if(now<cooldown || now-start>550){
+            anchor=x; direction=turns=0; start=now;
+            return false;
+        }
+        int delta=x-anchor;
+        if(direction*delta>0){ if(turns==0) start=now; anchor=x; return false; }
+        if(Math.Abs(delta)<85) return false;
+        if(direction!=0) turns++;
+        direction=Math.Sign(delta);
+        anchor=x;
+        if(turns<4) return false;
+        cooldown=now+1200;
+        turns=0;
+        return true;
+    }
+}

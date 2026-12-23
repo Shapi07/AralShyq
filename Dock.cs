@@ -36,7 +36,9 @@ partial class Dock {
         uint current=GetClipboardSequenceNumber();
         if(sequence==current) return;
         try {
-            if(Clipboard.ContainsText()){
+            if(Clipboard.ContainsImage()){
+                CapturePicture();
+            } else if(Clipboard.ContainsText()){
                 history.Add(Clipboard.GetText());
                 DrawHistory();
             }
@@ -67,18 +69,7 @@ partial class Dock {
 
         if(button.Name=="Quit"){ win.Close(); return; }
         if(button.Name=="Toggle"){
-            var body=Find<StackPanel>("Body");
-            body.Visibility=body.IsVisible ? Visibility.Collapsed : Visibility.Visible;
-            if(!testing && body.Visibility==Visibility.Visible){
-                UpdateMedia();
-                if(SystemParameters.ClientAreaAnimation){
-                    var fade=new System.Windows.Media.Animation.DoubleAnimation(0,1,TimeSpan.FromMilliseconds(170));
-                    body.BeginAnimation(UIElement.OpacityProperty,fade);
-                    var grow=new System.Windows.Media.Animation.DoubleAnimation(.92,1,TimeSpan.FromMilliseconds(210));
-                    grow.EasingFunction=new System.Windows.Media.Animation.CubicEase();
-                    body.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty,grow);
-                }
-            }
+            TogglePanel();
             return;
         }
         if(HandleAction(button.Name)) return;
@@ -101,7 +92,7 @@ partial class Dock {
 
     double? centerX, top;
     void Center(){
-        Rect r=SystemParameters.WorkArea;
+        Rect r=WorkArea();
         if(edge=="West" || edge=="East"){
             win.Left=edge=="West" ? r.Left+8 : r.Right-win.ActualWidth-8;
             win.Top=r.Top+Math.Max(0,(r.Height-win.ActualHeight)/2);
@@ -119,6 +110,7 @@ partial class Dock {
             e.Handled=true;
             edge=null;
             win.DragMove();
+            monitor=Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(win).Handle).DeviceName;
             centerX=win.Left+win.ActualWidth/2;
             top=win.Top;
             Center();
@@ -128,10 +120,11 @@ partial class Dock {
         testing=test;
         if(!test) win.SourceInitialized+=delegate {SetupKey();};
         SetupSeek();
-        win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape) Find<StackPanel>("Body").Visibility=Visibility.Collapsed;};
+        SetupExtras();
+        win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape && !closing && Find<StackPanel>("Body").IsVisible) TogglePanel();};
         var check=Find<CheckBox>("History");
         check.Checked+=delegate { sequence=GetClipboardSequenceNumber(); };
-        check.Unchecked+=delegate { history.Items.Clear(); DrawHistory(); };
+        check.Unchecked+=delegate { history.Items.Clear(); Find<System.Windows.Controls.Primitives.UniformGrid>("Pictures").Children.Clear(); DrawHistory(); };
         var tick=new DispatcherTimer{ Interval=TimeSpan.FromMilliseconds(500) };
         tick.Tick+=delegate { Refresh(); if(++ticks%2==0) UpdateMedia(); };
         Refresh();
@@ -176,6 +169,7 @@ partial class Dock {
                     Console.WriteLine("Right gap {0}",SystemParameters.WorkArea.Right-win.Left-win.ActualWidth);
                     if(Math.Abs(win.Left+win.ActualWidth-SystemParameters.WorkArea.Right+8)>1) throw new Exception("Right");
                     HandleAction("North");
+                    HandleAction("Position");
                     win.UpdateLayout();
                 }
                 var view=(FrameworkElement)win.Content;
@@ -187,6 +181,18 @@ partial class Dock {
                 if((win.ActualWidth>small)!=(i==0) || Math.Abs(win.Left+win.ActualWidth/2-SystemParameters.WorkArea.Left-SystemParameters.WorkArea.Width/2)>2)
                     throw new Exception("Panel layout");
             }
+            motionTest=true;
+            for(int step=0;step<2;step++){
+                TogglePanel();
+                var loop=new DispatcherFrame();
+                var timeout=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(450)};
+                timeout.Tick+=delegate {loop.Continue=false;};
+                timeout.Start();
+                Dispatcher.PushFrame(loop);
+                timeout.Stop();
+                if(Find<StackPanel>("Body").IsVisible!=(step==0) || closing) throw new Exception("Motion");
+            }
+            Console.WriteLine("Motion OK");
             win.Close();
         } else new Application().Run(win);
     }

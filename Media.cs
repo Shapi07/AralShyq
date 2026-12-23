@@ -9,11 +9,21 @@ using Windows.Foundation;
 partial class Dock {
     GlobalSystemMediaTransportControlsSessionManager manager;
     GlobalSystemMediaTransportControlsSession seekSession;
+    static async Task<bool> SeekTo(GlobalSystemMediaTransportControlsSession target,double ratio){
+        var timeline=target.GetTimelineProperties();
+        long ticks=Logic.Seek(timeline.StartTime.Ticks,timeline.EndTime.Ticks,ratio);
+        return await Read(target.TryChangePlaybackPositionAsync(ticks));
+    }
     bool dragging;
+    double duration;
+    string dragTrack;
+    GlobalSystemMediaTransportControlsSession dragSession;
     void SetupSeek(){
         var bar=Find<Grid>("SeekBar");
         bar.MouseLeftButtonDown+=(s,e)=>{
             if(seekSession==null) return;
+            dragTrack=lastTrack;
+            dragSession=seekSession;
             dragging=bar.CaptureMouse();
             PreviewSeek(e.GetPosition(bar).X);
         };
@@ -23,18 +33,19 @@ partial class Dock {
             if(!dragging) return;
             double ratio=e.GetPosition(bar).X/bar.ActualWidth;
             bar.ReleaseMouseCapture();
-            var target=seekSession;
-            if(target==null) return;
+            var target=dragSession;
+            if(target==null || dragTrack!=lastTrack || seekSession==null) return;
             try {
-                var timeline=target.GetTimelineProperties();
-                long ticks=Logic.Seek(timeline.StartTime.Ticks,timeline.EndTime.Ticks,ratio);
-                if(!await Read(target.TryChangePlaybackPositionAsync(ticks))) Message("Плеер отклонил перемотку");
+                if(!await SeekTo(target,ratio)) Message("Плеер отклонил перемотку");
             } catch(Exception){ Message("Перемотка недоступна"); }
         };
     }
     void PreviewSeek(double x){
         double width=Find<Grid>("SeekBar").ActualWidth;
-        Find<Border>("Progress").Width=Math.Min(width,Math.Max(0,x));
+        double current=Math.Min(width,Math.Max(0,x));
+        Find<Border>("Progress").Width=current;
+        Find<Border>("Thumb").Margin=new System.Windows.Thickness(Math.Max(0,current-5),0,0,0);
+        if(dragging && width>0) Find<TextBlock>("Elapsed").Text=Logic.Duration(duration*current/width);
     }
     bool loading;
     string lastTrack;
@@ -77,18 +88,21 @@ partial class Dock {
             Find<Button>("Play").Content=playing ? "\uE769" : "\uE768";
             var line=session.GetTimelineProperties();
             double length=(line.EndTime-line.StartTime).TotalSeconds;
+            duration=length;
             double position=(line.Position-line.StartTime).TotalSeconds;
-            if(playing) position+=(DateTimeOffset.UtcNow-line.LastUpdatedTime).TotalSeconds;
+            if(playing) position+=(DateTimeOffset.UtcNow-line.LastUpdatedTime).TotalSeconds*(session.GetPlaybackInfo().PlaybackRate??1);
             bar.Opacity=length>0?1:0;
             bar.Height=length>0?20:12;
             bar.IsHitTestVisible=length>0;
+            Find<Border>("Thumb").Visibility=System.Windows.Visibility.Collapsed;
             if(length>0){
                 if(session.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled){
                     seekSession=session;
+                    Find<Border>("Thumb").Visibility=System.Windows.Visibility.Visible;
                     bar.Cursor=System.Windows.Input.Cursors.Hand;
                 }
                 Find<Grid>("Times").Visibility=System.Windows.Visibility.Visible;
-                Find<TextBlock>("Elapsed").Text=Logic.Duration(Math.Min(length,position));
+                if(!dragging) Find<TextBlock>("Elapsed").Text=Logic.Duration(Math.Min(length,position));
                 Find<TextBlock>("Length").Text=Logic.Duration(length);
             }
             if(!dragging) PreviewSeek(length>0 ? bar.ActualWidth*position/length : 0);
@@ -99,8 +113,8 @@ partial class Dock {
             string key=session.SourceAppUserModelId+"\n"+data.Title+"\n"+data.Artist;
             if(lastTrack==key) return;
             cover.ImageSource=null;
-            if(data.Thumbnail==null) return;
             lastTrack=key;
+            if(data.Thumbnail==null) return;
             using(var stream=await Read(data.Thumbnail.OpenReadAsync())){
                 if(stream.Size==0 || stream.Size>5242880) return;
                 using(var reader=new Windows.Storage.Streams.DataReader(stream)){

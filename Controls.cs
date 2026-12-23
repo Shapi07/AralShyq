@@ -61,6 +61,11 @@ partial class Dock {
                 break;
             case "West": case "East": case "North":
                 edge=name;
+                foreach(string option in new[]{"West","North","East"}){
+                    var choice=Find<Button>(option);
+                    if(name==option) choice.Background=new SolidColorBrush(Color.FromRgb(37,79,70));
+                    else choice.ClearValue(Control.BackgroundProperty);
+                }
                 centerX=top=null;
                 Center();
                 break;

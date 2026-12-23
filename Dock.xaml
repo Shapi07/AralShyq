@@ -2,26 +2,49 @@
  <Window.Resources>
   <Style TargetType="Button">
    <Setter Property="Foreground" Value="White"/>
-   <Setter Property="Background" Value="#202329"/>
+   <Setter Property="Background" Value="#212630"/>
    <Setter Property="Margin" Value="3"/>
    <Setter Property="Height" Value="36"/>
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="Button">
-      <Border Name="Tile" Background="{TemplateBinding Background}" CornerRadius="12" Padding="9,0">
+      <Border Name="Tile" Background="{TemplateBinding Background}" CornerRadius="12" Padding="9,0" RenderTransformOrigin=".5,.5">
+       <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#596B74"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Tile" Property="Opacity" Value=".65"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#375355"/></Trigger>
+       <Trigger Property="IsPressed" Value="True">
+        <Trigger.EnterActions><BeginStoryboard><Storyboard>
+         <DoubleAnimation Storyboard.TargetName="Tile" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To=".92" Duration="0:0:0.07"/>
+         <DoubleAnimation Storyboard.TargetName="Tile" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To=".92" Duration="0:0:0.07"/>
+        </Storyboard></BeginStoryboard></Trigger.EnterActions>
+        <Trigger.ExitActions><BeginStoryboard><Storyboard>
+         <DoubleAnimation Storyboard.TargetName="Tile" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.12"/>
+         <DoubleAnimation Storyboard.TargetName="Tile" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.12"/>
+        </Storyboard></BeginStoryboard></Trigger.ExitActions>
+       </Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
    </Setter>
   </Style>
+      <Style TargetType="CheckBox"><Setter Property="Template"><Setter.Value>
+       <ControlTemplate TargetType="CheckBox">
+        <StackPanel Orientation="Horizontal" Cursor="Hand">
+         <Border Name="Rail" Background="#41464E" Width="32" Height="18" CornerRadius="9" Margin="0,0,9,0">
+          <Ellipse Name="Dot" Fill="White" Width="12" Height="12" Margin="3" HorizontalAlignment="Left"/>
+         </Border>
+         <ContentPresenter VerticalAlignment="Center"/>
+        </StackPanel>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsChecked" Value="True"><Setter TargetName="Rail" Property="Background" Value="#25836B"/><Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate>
+      </Setter.Value></Setter></Style>
  </Window.Resources>
- <Border Background="#101216" BorderBrush="#363841" BorderThickness="1" CornerRadius="21" Padding="5">
+ <Border Background="#0C0F14" BorderBrush="#363841" BorderThickness="1" CornerRadius="21" Padding="5">
   <StackPanel>
    <Button Name="Toggle" Height="30" Margin="0" Background="Transparent" ToolTip="Открыть или свернуть • Shift + перетаскивание">
     <StackPanel Orientation="Horizontal">
@@ -30,6 +53,7 @@
      <TextBlock Name="Power" Foreground="#71F1CA" VerticalAlignment="Center"/>
     </StackPanel>
    </Button>
+   <ScrollViewer Name="Viewport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Name="Body" RenderTransformOrigin="0.5,0" Width="352" Margin="9,7,9,6" Visibility="Collapsed">
     <StackPanel.RenderTransform><ScaleTransform/></StackPanel.RenderTransform>
     <Border CornerRadius="17" Padding="12">
@@ -53,6 +77,7 @@
        <Border Background="#40474D" CornerRadius="2"/>
        <Border Name="Progress" Background="#71F1CA" HorizontalAlignment="Left" CornerRadius="2" Width="0"/>
        </Grid>
+       <Border Name="Thumb" Background="#DAFFF5" Width="10" Height="10" CornerRadius="5" HorizontalAlignment="Left"/>
       </Grid>
       <Grid Name="Times" Visibility="Collapsed" TextElement.FontSize="11" TextElement.Foreground="#B5BEC9">
        <TextBlock Name="Elapsed"/><TextBlock Name="Length" HorizontalAlignment="Right"/>
@@ -92,31 +117,26 @@
      <Button Grid.Column="1" Tag="calc.exe" ToolTip="Калькулятор"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#A8B8FF" VerticalAlignment="Center" Margin="0,0,7,0">&#xE8EF;</TextBlock><TextBlock>Калькулятор</TextBlock></StackPanel></Button>
      <Button Grid.Column="2" Tag="notepad.exe"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#83DAFF" VerticalAlignment="Center" Margin="0,0,7,0">&#xE70B;</TextBlock><TextBlock>Блокнот</TextBlock></StackPanel></Button>
     </Grid>
+    <StackPanel Name="Pins" Orientation="Horizontal"/>
     <DockPanel Margin="5,3">
      <Button Name="Quit" DockPanel.Dock="Right" Background="Transparent" Foreground="#B8BDCA">Выход</Button>
-     <Button Name="Position" DockPanel.Dock="Right" Background="Transparent" FontFamily="Segoe MDL2 Assets" ToolTip="Положение панели">&#xE713;</Button>
-     <CheckBox Name="History" VerticalAlignment="Center" Foreground="#D5DBE3" ToolTip="До 10 текстов в памяти, включая пароли. Отключение очищает список.">
-      <CheckBox.Template>
-       <ControlTemplate TargetType="CheckBox">
-        <StackPanel Orientation="Horizontal" Cursor="Hand">
-         <Border Name="Rail" Background="#41464E" Width="32" Height="18" CornerRadius="9" Margin="0,0,9,0">
-          <Ellipse Name="Dot" Fill="White" Width="12" Height="12" Margin="3" HorizontalAlignment="Left"/>
-         </Border>
-         <TextBlock>История буфера</TextBlock>
-        </StackPanel>
-        <ControlTemplate.Triggers>
-         <Trigger Property="IsChecked" Value="True"><Setter TargetName="Rail" Property="Background" Value="#25836B"/><Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right"/></Trigger>
-        </ControlTemplate.Triggers>
-       </ControlTemplate>
-      </CheckBox.Template>
-     </CheckBox>
+     <Button Name="Position" DockPanel.Dock="Right" Background="Transparent" FontFamily="Segoe MDL2 Assets" ToolTip="Настройки и ярлыки">&#xE713;</Button>
+     <CheckBox Name="History" VerticalAlignment="Center" Foreground="#D5DBE3" ToolTip="До 10 текстов и 3 снимков в памяти, включая секреты. Отключение очищает список.">История буфера</CheckBox>
     </DockPanel>
-    <StackPanel Name="Placement" Visibility="Collapsed">
+    <Border CornerRadius="16" Background="#191C22"><StackPanel Name="Placement" Visibility="Collapsed">
+     <TextBlock Margin="12,9,0,4" Foreground="#A9B6C6" Text="Положение панели"/>
      <UniformGrid Rows="1"><Button Name="West">Слева</Button><Button Name="North">Сверху</Button><Button Name="East">Справа</Button></UniformGrid>
+     <DockPanel Margin="12,2,4,2">
+      <Button Name="Screen" DockPanel.Dock="Right">Сменить экран</Button>
+      <CheckBox Name="Shake" Foreground="#D0DBE2" VerticalAlignment="Center">Встряхивание мыши</CheckBox>
+     </DockPanel>
+     <TextBlock Foreground="#8DEBCE" HorizontalAlignment="Center" Text="Перетащите папку или .exe на панель"/>
      <TextBlock Name="Hint" Text="Ctrl + Alt + D  ·  раскрыть или свернуть" HorizontalAlignment="Center" Foreground="#AFB7C4" Margin="4,7"/>
-    </StackPanel>
-    <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto"><StackPanel Name="Clips"/></ScrollViewer>
+    </StackPanel></Border>
+    <UniformGrid Name="Pictures" Rows="1"/>
+    <ScrollViewer MaxHeight="145" VerticalScrollBarVisibility="Auto"><StackPanel Name="Clips"/></ScrollViewer>
    </StackPanel>
+   </ScrollViewer>
   </StackPanel>
  </Border>
 </Window>
