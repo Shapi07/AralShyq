@@ -58,9 +58,9 @@ partial class Dock {
         FilterClips("All");
     }
     const double MiniWidth=184;
-    bool playingNow, miniVisible;
+    bool playingNow, hasTrack, miniVisible;
     void ResizeMini(){
-        bool show=playingNow && !Expanded;
+        bool show=hasTrack && !Expanded;
         if(show==miniVisible) return;
         miniVisible=show;
         ScrollTitle();
@@ -70,11 +70,14 @@ partial class Dock {
         mini.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(mini.Width,show?MiniWidth:0,span){EasingFunction=ease});
         mini.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(mini.Opacity,show?1:0,span){EasingFunction=ease});
     }
-    void ShowMini(bool playing,string title,string artist,ImageSource source){
+    void ShowMini(bool playing,string title,string artist,ImageSource source,bool paused=false){
         playingNow=playing;
+        hasTrack=playing || paused;
+        Find<StackPanel>("Pulse").Visibility=paused?Visibility.Collapsed:Visibility.Visible;
+        Find<TextBlock>("Paused").Visibility=paused?Visibility.Visible:Visibility.Collapsed;
         AnimatePulse(playing);
         ResizeMini();
-        if(!playing) return;
+        if(!hasTrack) return;
         Labels(true,title.Replace('\n',' ').Replace('\r',' ').Trim(),artist.Replace('\n',' ').Replace('\r',' ').Trim());
         Art(true,source as System.Windows.Media.Imaging.BitmapSource);
     }
@@ -201,8 +204,8 @@ partial class Dock {
     }
     void SetupIsland(){
         Find<Border>("Shell").SizeChanged+=delegate {ClipNotch();};
-        win.MouseEnter+=delegate { if(!testing || motionTest) Pointer(true); };
-        win.MouseLeave+=delegate { if(!testing || motionTest) Pointer(false); };
+        win.MouseEnter+=(s,e)=>{ if(!testing || (motionTest && e.Timestamp==0)) Pointer(true); };
+        win.MouseLeave+=(s,e)=>{ if(!testing || (motionTest && e.Timestamp==0)) Pointer(false); };
         hoverDelay.Tick+=delegate { HoverTick(); };
         win.Closed+=delegate {hoverDelay.Stop(); AnimatePulse(false);};
         var notch=Find<CheckBox>("Notch");

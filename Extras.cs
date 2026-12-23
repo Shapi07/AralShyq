@@ -54,7 +54,7 @@ partial class Dock {
             if(!testing) UpdateMedia();
         }
         ResizeMini();
-        Theme(playingNow || open ? swatch:null);
+        Theme(hasTrack || open ? swatch:null);
         Mark();
         double limit=Math.Max(150,WorkArea().Height-65);
         view.MaxHeight=limit;
@@ -63,7 +63,7 @@ partial class Dock {
         double full=Math.Min(body.DesiredSize.Height,limit);
         var header=Find<Button>("Toggle");
         header.Measure(new Size(double.PositiveInfinity,30));
-        double small=header.DesiredSize.Width-miniBefore+(!open && playingNow?MiniWidth:0);
+        double small=header.DesiredSize.Width-miniBefore+(!open && hasTrack?MiniWidth:0);
         Action finish=delegate {
             if(transition!=id) return;
             if(!open) body.Visibility=Visibility.Collapsed;

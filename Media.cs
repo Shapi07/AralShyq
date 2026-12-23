@@ -99,7 +99,9 @@ partial class Dock {
                 Find<Border>("Progress").Width=0;
                 return;
             }
-            var playing=session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            var status=session.GetPlaybackInfo().PlaybackStatus;
+            bool playing=status==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            bool paused=status==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused;
 
             Find<Button>("Play").Content=playing ? "\uE769" : "\uE768";
             var line=session.GetTimelineProperties();
@@ -123,8 +125,13 @@ partial class Dock {
             }
             if(!dragging) PreviewSeek(length>0 ? bar.ActualWidth*position/length : 0);
             var data=await Read(session.TryGetMediaPropertiesAsync());
-            if(testing) Console.WriteLine("Metadata OK");
-            string key=session.SourceAppUserModelId+"\n"+data.Title+"\n"+data.Artist;
+            if(testing) Console.WriteLine("Metadata OK: "+status+", title="+!string.IsNullOrWhiteSpace(data.Title));
+            string title=data.Title??"", artist=data.Artist??"";
+            if(paused && lastTrack!=null && lastTrack.StartsWith(session.SourceAppUserModelId+"\n",StringComparison.Ordinal)){
+                if(string.IsNullOrWhiteSpace(title)) title=Find<TextBlock>("Track").Text;
+                if(title==Find<TextBlock>("Track").Text && string.IsNullOrWhiteSpace(artist)) artist=Find<TextBlock>("MiniArtist").Text;
+            }
+            string key=session.SourceAppUserModelId+"\n"+title+"\n"+artist;
             bool changed=lastTrack!=key;
             var image=changed?null:displayed;
             Color? color=changed?null:swatch;
@@ -161,7 +168,7 @@ partial class Dock {
                 }
             }
             lastTrack=key;
-            Present(playing,string.IsNullOrWhiteSpace(data.Title)?"Медиаплеер":data.Title,data.Artist??"",image,color);
+            Present(playing,string.IsNullOrWhiteSpace(title)?"Медиаплеер":title,artist,image,color,paused);
         } catch(Exception ex){
             nextAttempt=DateTime.UtcNow.AddSeconds(3);
             if(manager==null || ex is System.Runtime.InteropServices.COMException){

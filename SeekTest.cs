@@ -17,7 +17,11 @@ partial class Dock {
                 var dock=new Dock();
                 dock.Run(true,true,delegate {
                     var title=dock.Find<System.Windows.Controls.TextBlock>("MiniTitle");
-                    if(title.Text==expected){
+                    if(change==null){
+                        if(dock.playingNow || !dock.miniVisible || title.Text!=expected+"B" || dock.ShellColor().G<=dock.ShellColor().B)
+                            throw new Exception("Paused track or tint missing");
+                        Console.WriteLine("Paused session at startup: title and tint OK");
+                    }else if(title.Text==expected){
                         title.Text="Ночной рейс";
                         dock.win.UpdateLayout();
                         dock.Preview("preview-cover.png");
@@ -41,7 +45,7 @@ partial class Dock {
                         Console.WriteLine("Live session changed title, cover and tint");
                     }
                 });
-                if(!dock.playingNow || !dock.miniVisible || dock.Find<System.Windows.Controls.TextBlock>("MiniTitle").Text!=expected+"B")
+                if(dock.playingNow!=(change!=null) || !dock.miniVisible || dock.Find<System.Windows.Controls.TextBlock>("MiniTitle").Text!=expected+"B")
                     throw new Exception("Unexpected mini title");
                 if(dock.Find<System.Windows.Media.ImageBrush>("MiniCover").ImageSource==null)
                     throw new Exception("No mini artwork");
@@ -111,6 +115,9 @@ partial class Dock {
                         if(Math.Abs(actual-ratio*60)>2) throw new Exception("Position mismatch");
                     }
                     meter.Stop();
+                    player.Pause();
+                    await Task.Delay(600);
+                    VerifyMini(name,null);
                     Console.WriteLine("Meter: "+meter.Status+" packets="+meter.Packets);
                     if(!meter.Status.StartsWith("Output") || meter.Packets==0) throw new Exception("Audio meter");
                     return;

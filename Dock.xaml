@@ -73,6 +73,7 @@
        </StackPanel>
       </Grid>
      </Grid>
+     <TextBlock Name="Paused" Width="25" TextAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Foreground="{Binding Foreground, ElementName=Power}" FontFamily="Segoe MDL2 Assets" FontSize="15" ToolTip="На паузе">&#xE769;</TextBlock>
      <StackPanel Name="Pulse" Orientation="Horizontal" Height="22" VerticalAlignment="Center">
       <Border Width="3" Height="7" Margin="1" CornerRadius="1.5" Background="#60D5BB"/>
       <Border Width="3" Height="14" Margin="1" CornerRadius="1.5" Background="#6FEACC"/>

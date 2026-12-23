@@ -160,15 +160,15 @@ partial class Dock {
     }
     BitmapSource displayed;
     Color? swatch;
-    void Present(bool playing,string title,string artist,BitmapSource image,Color? color=null){
+    void Present(bool playing,string title,string artist,BitmapSource image,Color? color=null,bool paused=false){
         Find<System.Windows.Shapes.Path>("Wave").Visibility=title=="Сейчас тихо" && !playing?Visibility.Visible:Visibility.Collapsed;
         if(displayed!=image){
             displayed=image;
             swatch=image==null?(Color?)null:color??Swatch(image);
         }
-        Theme(playing || Expanded ? swatch:null);
+        Theme(playing || paused || Expanded ? swatch:null);
         Labels(false,title,artist.Length==0?(playing?"Воспроизведение":"На паузе"):artist);
         Art(false,image);
-        ShowMini(playing,title,artist,image);
+        ShowMini(playing,title,artist,image,paused);
     }
 }
