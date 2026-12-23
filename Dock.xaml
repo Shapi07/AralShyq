@@ -1,0 +1,57 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="PulseDock" WindowStyle="None" AllowsTransparency="True" Topmost="True" ResizeMode="NoResize" SizeToContent="WidthAndHeight" Background="Transparent" FontFamily="Segoe UI" FontSize="14" Foreground="White" ShowActivated="False">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="White"/>
+   <Setter Property="Background" Value="#25272F"/>
+   <Setter Property="Margin" Value="3"/>
+   <Setter Property="Height" Value="36"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border Name="Tile" Background="{TemplateBinding Background}" CornerRadius="12" Padding="9,0">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#414652"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Tile" Property="Opacity" Value=".65"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+ </Window.Resources>
+ <Border Background="#101116" BorderBrush="#363841" BorderThickness="1" CornerRadius="21" Padding="5">
+  <StackPanel>
+   <Button Name="Toggle" Height="30" Margin="0" Background="Transparent" ToolTip="Открыть или свернуть • ПКМ — выход">
+    <StackPanel Orientation="Horizontal">
+     <Path Stroke="#71F1CA" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M1 7 V12 M6 3 V16 M11 0 V19 M16 5 V14 M21 7 V12" VerticalAlignment="Center"/>
+     <TextBlock Name="Clock" Margin="14,0" FontWeight="SemiBold" FontSize="16"/>
+     <TextBlock Name="Power" Foreground="#71F1CA" VerticalAlignment="Center"/>
+    </StackPanel>
+   </Button>
+   <StackPanel Name="Body" Width="360" Margin="8,4,8,8" Visibility="Collapsed">
+    <UniformGrid Rows="1" TextElement.FontFamily="Segoe MDL2 Assets" TextElement.FontSize="17">
+     <Button Tag="177" ToolTip="Предыдущий">&#xE892;</Button>
+     <Button Tag="179" Background="#23574C" ToolTip="Пуск / пауза">&#xE768; &#xE769;</Button>
+     <Button Tag="176" ToolTip="Следующий">&#xE893;</Button>
+     <Button Tag="173" ToolTip="Звук">&#xE74F;</Button>
+     <Button Tag="174" ToolTip="Тише">&#xE993;</Button>
+     <Button Tag="175" ToolTip="Громче">&#xE995;</Button>
+    </UniformGrid>
+    <TextBlock Name="Status" Margin="6,12,0,4" Foreground="#AEB4C4">Таймер</TextBlock>
+    <UniformGrid Rows="1">
+     <Button Tag="5">5 мин</Button><Button Tag="15">15 мин</Button><Button Tag="25">25 мин</Button><Button Name="Reset">Сброс</Button>
+    </UniformGrid>
+    <UniformGrid Rows="1">
+     <Button Tag="explorer.exe">Файлы</Button><Button Tag="calc.exe">Калькулятор</Button><Button Tag="notepad.exe">Блокнот</Button>
+    </UniformGrid>
+    <DockPanel Margin="5,6">
+     <Button Name="Quit" DockPanel.Dock="Right" Background="Transparent" Foreground="#B8BDCA">Выход</Button>
+     <CheckBox Name="History" VerticalAlignment="Center" Foreground="White" ToolTip="До 10 текстов в памяти, включая пароли. Отключение очищает список.">Запоминать текст буфера</CheckBox>
+    </DockPanel>
+    <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto"><StackPanel Name="Clips"/></ScrollViewer>
+   </StackPanel>
+  </StackPanel>
+ </Border>
+</Window>

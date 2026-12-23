@@ -1,0 +1,151 @@
+using System;
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+
+class Dock {
+    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+    Window win;
+    Logic history = new Logic();
+    uint sequence;
+    DateTime? end;
+    bool done;
+    T Find<T>(string name) where T:class { return win.FindName(name) as T; }
+
+    void Refresh(){
+        var battery=Forms.SystemInformation.PowerStatus;
+        float level=battery.BatteryLifePercent;
+        Find<TextBlock>("Power").Text=level>=0 && level<=1 && battery.BatteryChargeStatus!=Forms.BatteryChargeStatus.NoSystemBattery
+            ? (battery.PowerLineStatus==Forms.PowerLineStatus.Online ? "⚡ " : "") + Math.Round(level*100)+"%" : "PulseDock";
+        if(end.HasValue && DateTime.UtcNow>=end.Value){
+            done=true;
+            end=null;
+            System.Media.SystemSounds.Exclamation.Play();
+        }
+        Find<TextBlock>("Clock").Text=done ? "Готово" : end.HasValue ? Logic.Left((end.Value-DateTime.UtcNow).TotalSeconds) : DateTime.Now.ToString("HH:mm");
+        if(Find<CheckBox>("History").IsChecked!=true) return;
+        uint current=GetClipboardSequenceNumber();
+        if(sequence==current) return;
+        try {
+            if(Clipboard.ContainsText()){
+                history.Add(Clipboard.GetText());
+                DrawHistory();
+            }
+            sequence=current;
+        } catch(ExternalException) { /* Another process owns the clipboard. Retry next tick. */ }
+    }
+
+    void DrawHistory(){
+        var panel=Find<StackPanel>("Clips");
+        panel.Children.Clear();
+        foreach(string s in history.Items){
+            string value=s;
+            var preview=new TextBlock {Text=value.Replace('\n',' ').Replace('\r',' '),Width=300,TextTrimming=TextTrimming.CharacterEllipsis};
+            var button=new Button{Content=preview,ToolTip="Скопировать"};
+            button.Click+=delegate {
+                try {
+                    Clipboard.SetText(value);
+                    Find<TextBlock>("Status").Text="Скопировано";
+                } catch(ExternalException){ Find<TextBlock>("Status").Text="Буфер занят"; }
+            };
+            panel.Children.Add(button);
+        }
+    }
+
+    void Click(object sender, RoutedEventArgs e){
+        var button=e.Source as Button;
+        if(button==null) return;
+        var status=Find<TextBlock>("Status");
+        if(button.Name=="Quit"){ win.Close(); return; }
+        if(button.Name=="Toggle"){
+            var body=Find<StackPanel>("Body");
+            body.Visibility=body.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+            return;
+        }
+        if(button.Name=="Reset"){
+            end=null;
+            done=false;
+            status.Text="Таймер";
+            Refresh();
+            return;
+        }
+        string tag=button.Tag as string;
+        if(tag==null) return;
+        byte code;
+        if(!byte.TryParse(tag,out code)){
+            try { Process.Start(System.IO.Path.Combine(Environment.GetFolderPath(tag=="explorer.exe" ? Environment.SpecialFolder.Windows : Environment.SpecialFolder.System),tag)); }
+            catch(System.ComponentModel.Win32Exception){ status.Text="Не удалось открыть программу"; }
+        } else if(code<60){
+            end=DateTime.UtcNow.AddMinutes(code);
+            done=false;
+            status.Text="Таймер · "+code+" мин";
+            Refresh();
+        } else {
+            keybd_event(code,0,1,UIntPtr.Zero);
+            keybd_event(code,0,3,UIntPtr.Zero);
+        }
+    }
+
+    double? centerX, top;
+    void Center(){
+        Rect r=SystemParameters.WorkArea;
+        win.Left=Math.Max(r.Left,Math.Min(r.Right-win.ActualWidth,(centerX ?? r.Left+r.Width/2)-win.ActualWidth/2));
+        win.Top=Math.Max(r.Top,Math.Min(r.Bottom-win.ActualHeight,top ?? r.Top+8));
+    }
+    void Run(bool test){
+        using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Dock.xaml"))
+            win=(Window)XamlReader.Load(stream);
+        if(!test && Process.GetProcessesByName("DynamicIslandWin").Length>0) top=SystemParameters.WorkArea.Top+90;
+        win.PreviewMouseLeftButtonDown+=(s,e)=>{
+            if((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Shift)==0) return;
+            e.Handled=true;
+            win.DragMove();
+            centerX=win.Left+win.ActualWidth/2;
+            top=win.Top;
+            Center();
+        };
+        win.SizeChanged+=delegate { Center(); };
+        win.AddHandler(Button.ClickEvent,new RoutedEventHandler(Click));
+        win.MouseRightButtonUp+=delegate { win.Close(); };
+        win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape) Find<StackPanel>("Body").Visibility=Visibility.Collapsed;};
+        var check=Find<CheckBox>("History");
+        check.Checked+=delegate { sequence=GetClipboardSequenceNumber(); };
+        check.Unchecked+=delegate { history.Items.Clear(); DrawHistory(); };
+        var tick=new DispatcherTimer{ Interval=TimeSpan.FromMilliseconds(500) };
+        tick.Tick+=delegate { Refresh(); };
+        Refresh();
+        tick.Start();
+        if(test){
+            win.Opacity=0;
+            win.Show();
+            double small=win.ActualWidth;
+            for(int i=0;i<2;i++){
+                Find<Button>("Toggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                win.UpdateLayout();
+                if((win.ActualWidth>small)!=(i==0) || Math.Abs(win.Left+win.ActualWidth/2-SystemParameters.WorkArea.Left-SystemParameters.WorkArea.Width/2)>2)
+                    throw new Exception("Panel layout");
+            }
+            win.Close();
+        } else new Application().Run(win);
+    }
+    [STAThread] static int Main(string[] args){
+        bool test=args.Length>0 && args[0]=="--test";
+        bool first;
+        using(var mutex=new System.Threading.Mutex(true,test?"PulseDock.Check":"PulseDock.Main",out first)){
+            if(!first) return 0;
+            try { new Dock().Run(test); return 0; }
+            catch(Exception ex){
+                if(test) Console.Error.WriteLine(ex);
+                else MessageBox.Show(ex.Message,"PulseDock");
+                return 1;
+            }
+        }
+    }
+}
+
