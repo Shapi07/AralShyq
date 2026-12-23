@@ -273,12 +273,12 @@ partial class Dock {
             Choice("side","Положение Dock|Dock орны|Dock position","Снизу|Төменде|Bottom","Слева|Сол жақ|Left","Справа|Оң жақ|Right");
             Choice("dockSize","Размер Dock|Dock өлшемі|Dock size","100%","85%","115%","130%");
             Switch("task","Значок на панели задач|Тапсырмалар тақтасының белгішесі|Show taskbar icon",false);
-            Card("AralShyq","Первая кнопка Dock открывает настройки.|Dock тақтасының бірінші батырмасы баптауларды ашады.|The first Dock button opens settings.");break;
+            Card("AralShyq","Правый клик по приложению — окна и закрепление. Мятная точка означает, что приложение открыто.|Оң жақ батырма — терезелер және бекіту. Жасыл нүкте ашық қолданбаны көрсетеді.|Right-click an app for windows and pinning. A mint dot marks running apps.");break;
         case 8:
             Choice("zoom","Масштаб острова|Арал өлшемі|Island scale","100%","90%","110%","120%");
             Choice("font","Название трека и часы|Ән атауы мен сағат|Track title & clock","M","S","L");break;
         case 9:Choice("lang","Настройки и навигация|Баптаулар мен мәзір|Settings & navigation","Русский","Қазақша","English");break;
-        case 10:Card("AralShyq  0.15.0","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
+        case 10:Card("AralShyq  0.16.0","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
         case 11:
             Card("Ctrl + Alt + D","Показать или свернуть остров|Аралды ашу немесе жабу|Toggle the island");
             Card("GitHub Issues").Children.Add(Link("Сообщить об ошибке|Қате туралы хабарлау|Report a bug","/issues/new"));break;
@@ -288,7 +288,7 @@ partial class Dock {
         return Chip(title,false,delegate{System.Diagnostics.Process.Start("https://github.com/Shapi07/AralShyq"+suffix);});
     }
     bool checkingPrefs;
-    void CheckPreferences(){
+    void CheckPreferences(Action<int> pump){
         prefFile=Path.GetTempFileName();
         checkingPrefs=true;
         try{
@@ -315,7 +315,7 @@ partial class Dock {
             var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();
             encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(frame));
             using(var file=File.Create("preview-settings.png"))encoder.Save(file);
-            TestDesktop();
+            TestDesktop(pump);
             settings.Close();
             Console.WriteLine("12 settings pages x 3 languages, save and restore OK");
         }finally{checkingPrefs=false;File.Delete(prefFile);}

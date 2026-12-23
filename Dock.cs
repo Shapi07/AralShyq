@@ -10,7 +10,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("AralShyq")]
 [assembly: AssemblyProduct("AralShyq")]
-[assembly: AssemblyFileVersion("0.15.0.0")]
+[assembly: AssemblyFileVersion("0.16.0.0")]
 
 partial class Dock {
     bool testing;
@@ -169,7 +169,7 @@ partial class Dock {
             };
         }
         var tick=new DispatcherTimer{ Interval=TimeSpan.FromMilliseconds(500) };
-        tick.Tick+=delegate { TickClock();Refresh(); if(++ticks%2==0) UpdateMedia(); };
+        tick.Tick+=delegate { TickClock();RefreshApps();Refresh(); if(++ticks%2==0) UpdateMedia(); };
         Refresh();
         tick.Start();
         if(test){
@@ -496,11 +496,16 @@ partial class Dock {
             ToggleVisibility();
             if(!win.IsVisible) throw new Exception("Tray show");
             Console.WriteLine("Tray commands and motion OK");
-            CheckPreferences();
+            CheckPreferences(pump);
             win.Close();
         } else new Application().Run(win);
     }
     [STAThread] static int Main(string[] args){
+        if(args.Length==1 && args[0]=="--test-apps"){
+            var all=ScanWindows();
+            Console.WriteLine("Apps {0}, windows {1}, launchable {2}",all.Count,System.Linq.Enumerable.Sum(all,a=>a.windows.Count),all.FindAll(a=>!a.key.StartsWith("#")).Count);
+            return all.Count==0?1:0;
+        }
         if(args.Length==2 && args[0]=="--guard-bar")return GuardBar(args[1]);
         if(args.Length==1 && args[0]=="--test-taskbar")return TaskbarTest();
         bool probe=args.Length>0 && args[0]=="--media-test";
