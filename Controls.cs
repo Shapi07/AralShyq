@@ -44,6 +44,7 @@ partial class Dock {
         DisplayTime();
     }
     void ShowSection(bool music){
+        ClosePicker();
         var player=Find<Border>("MusicCard");
         var tools=Find<StackPanel>("ToolsPane");
         var active=music?(FrameworkElement)player:tools;
@@ -61,7 +62,7 @@ partial class Dock {
         }
         Find<ScrollViewer>("Viewport").ScrollToTop();
         if(pages.IsVisible && (!testing || motionTest) && SystemParameters.ClientAreaAnimation){
-            active.Measure(new Size(352,double.PositiveInfinity));
+            active.Measure(new Size(336,double.PositiveInfinity));
             var resize=new System.Windows.Media.Animation.DoubleAnimation(prior,active.DesiredSize.Height,TimeSpan.FromMilliseconds(250)){
                 EasingFunction=new System.Windows.Media.Animation.CubicEase(),
                 FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop

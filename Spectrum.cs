@@ -66,6 +66,37 @@ sealed class OutputMeter {
         void GetNextPacketSize(out int frames);
     }
 
+    [ComImport,Guid("5CDF2C82-841E-4546-9722-0CF74078229A"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface EndpointVolume {
+        void RegisterControlChangeNotify();
+        void UnregisterControlChangeNotify();
+        void GetChannelCount();
+        void SetMasterVolumeLevel();
+        void SetMasterVolumeLevelScalar(float value,ref Guid context);
+        void GetMasterVolumeLevel();
+        void GetMasterVolumeLevelScalar(out float value);
+        void SetChannelVolumeLevel();
+        void SetChannelVolumeLevelScalar();
+        void GetChannelVolumeLevel();
+        void GetChannelVolumeLevelScalar();
+        void SetMute([MarshalAs(UnmanagedType.Bool)] bool mute,ref Guid context);
+        void GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    }
+    public static void Volume(double? percent,bool toggle,out float value,out bool mute){
+        var devices=(Devices)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")));
+        Device device=null;
+        object obj=null;
+        try{
+            devices.GetDefaultAudioEndpoint(0,1,out device);
+            Guid iid=typeof(EndpointVolume).GUID,context=Guid.Empty;
+            device.Activate(ref iid,23,IntPtr.Zero,out obj);
+            var endpoint=(EndpointVolume)obj;
+            endpoint.GetMute(out mute);
+            if(toggle){mute=!mute;endpoint.SetMute(mute,ref context);}
+            if(percent.HasValue) endpoint.SetMasterVolumeLevelScalar((float)(Math.Max(0,Math.Min(100,percent.Value))/100),ref context);
+            endpoint.GetMasterVolumeLevelScalar(out value);
+        }finally{Release(obj);Release(device);Release(devices);}
+    }
     volatile bool stopped;
     public volatile double[] Levels=new double[5];
     public volatile string Status="Starting";

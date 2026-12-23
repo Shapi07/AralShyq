@@ -10,15 +10,16 @@ partial class Dock {
         try { ProbePlayback().GetAwaiter().GetResult(); return 0; }
         catch(Exception ex){Console.Error.WriteLine(ex); return 1;}
     }
-    GlobalSystemMediaTransportControlsSession testSession;
+
     static void VerifyMini(string expected,Action change,GlobalSystemMediaTransportControlsSession pausedSession=null){
         Exception failure=null;
         var ui=new System.Threading.Thread(()=>{
             try{
-                var dock=new Dock{testSession=pausedSession};
+                var dock=new Dock{manual=pausedSession,manualId=pausedSession==null?null:pausedSession.SourceAppUserModelId};
                 dock.Run(true,true,delegate {
                     var title=dock.Find<System.Windows.Controls.TextBlock>("MiniTitle");
                     if(change==null){
+                        if(dock.manual==null) throw new Exception("Manual paused player lost");
                         if(dock.playingNow || !dock.miniVisible || title.Text!=expected+"B" || dock.ShellColor().G<=dock.ShellColor().B)
                             throw new Exception("Paused track or tint missing");
                         Console.WriteLine("Paused session at startup: title and tint OK");
@@ -27,6 +28,11 @@ partial class Dock {
                         dock.win.UpdateLayout();
                         dock.Preview("preview-cover.png");
                         title.Text=expected;
+                        dock.OpenPicker();
+                        var rows=dock.Find<System.Windows.Controls.StackPanel>("Players").Children;
+                        Console.WriteLine("Picker session count: "+(rows.Count-1));
+                        if(rows.Count<2) throw new Exception("Missing player");
+                        dock.Choose(dock.visibleSession);
                         var previous=dock.ShellColor();
                         change();
                         var frame=new System.Windows.Threading.DispatcherFrame();
@@ -43,6 +49,7 @@ partial class Dock {
                         System.Windows.Threading.Dispatcher.PushFrame(frame);
                         timer.Stop();
                         if(count>16) throw new Exception("Track change timeout");
+                        if(dock.manual==null) throw new Exception("Lost selection on refresh");
                         Console.WriteLine("Live session changed title, cover and tint");
                     }
                 });
@@ -79,6 +86,12 @@ partial class Dock {
                 w.Write(8000); w.Write(16000); w.Write((short)2); w.Write((short)16);
                 w.Write("data".ToCharArray()); w.Write(960000); w.Write(new byte[960000]);
             }
+            float level,verified;
+            bool mute,check;
+            OutputMeter.Volume(null,false,out level,out mute);
+            OutputMeter.Volume(level*100.0,false,out verified,out check);
+            if(Math.Abs(verified-level)>.001 || check!=mute) throw new Exception("Volume state");
+            Console.WriteLine("Windows endpoint read/write OK, volume and mute unchanged");
             var mgr=await Read(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
             using(var player=new MediaPlayer())
             using(var source=MediaSource.CreateFromUri(new Uri(file))){

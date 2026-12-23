@@ -49,8 +49,10 @@ partial class Dock {
         double width=view.ActualWidth;
         double height=view.ActualHeight;
         double opacity=body.IsVisible?body.Opacity:0;
+        if(!open) ClosePicker();
         if(open){
             body.Visibility=Visibility.Visible;
+            SyncVolume();
             if(!testing) UpdateMedia();
         }
         ResizeMini();
@@ -59,7 +61,7 @@ partial class Dock {
         double limit=Math.Max(150,WorkArea().Height-65);
         view.MaxHeight=limit;
         view.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;
-        body.Measure(new Size(370,double.PositiveInfinity));
+        body.Measure(new Size(352,double.PositiveInfinity));
         double full=Math.Min(body.DesiredSize.Height,limit);
         var header=Find<Button>("Toggle");
         header.Measure(new Size(double.PositiveInfinity,30));
@@ -83,11 +85,11 @@ partial class Dock {
         if(!motionTest && (testing || !SystemParameters.ClientAreaAnimation)){ finish(); return; }
         if(Docked){
             // One fixed, transparent host avoids recentering the native window every frame.
-            double wide=370+shell.Padding.Left+shell.Padding.Right;
+            double wide=352+shell.Padding.Left+shell.Padding.Right;
             double cap=header.Height+shell.Padding.Top+shell.Padding.Bottom;
             stage.Width=wide;
             stage.Height=full+cap;
-            view.Width=370;
+            view.Width=352;
             view.Height=full;
             var span=TimeSpan.FromMilliseconds(open?370:285);
             var widen=new DoubleAnimation(startWidth,open?wide:small+shell.Padding.Left+shell.Padding.Right,span){
@@ -103,8 +105,8 @@ partial class Dock {
                 EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}
             };
             body.BeginAnimation(UIElement.OpacityProperty,fade);
-            double initial=Math.Max(.25,(startWidth-shell.Padding.Left-shell.Padding.Right)/370);
-            var zoom=new DoubleAnimation(initial,open?1:small/370,span){EasingFunction=widen.EasingFunction};
+            double initial=Math.Max(.25,(startWidth-shell.Padding.Left-shell.Padding.Right)/352);
+            var zoom=new DoubleAnimation(initial,open?1:small/352,span){EasingFunction=widen.EasingFunction};
             body.RenderTransform.BeginAnimation(ScaleTransform.ScaleXProperty,zoom);
             body.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty,zoom);
             return;
@@ -115,7 +117,7 @@ partial class Dock {
         var reveal=new DoubleAnimation(height,open?full:0,time){EasingFunction=open?(IEasingFunction)ease:curve};
         reveal.Completed+=delegate {finish();};
         view.BeginAnimation(FrameworkElement.HeightProperty,reveal);
-        view.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(Math.Max(header.DesiredSize.Width,width),open?370:small,time){EasingFunction=open?(IEasingFunction)ease:curve});
+        view.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(Math.Max(header.DesiredSize.Width,width),open?352:small,time){EasingFunction=open?(IEasingFunction)ease:curve});
         body.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(opacity,open?1:0,time){EasingFunction=curve});
         var size=new DoubleAnimation(.94+.06*opacity,open?1:.94,time){EasingFunction=ease};
         body.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty,size);
@@ -136,7 +138,7 @@ partial class Dock {
         foreach(string path in pins){
             string target=path;
             var label=new TextBlock{Text=Path.GetFileNameWithoutExtension(target),TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=90};
-            var b=new Button{Content=label,ToolTip=target+"\nПравая кнопка — открепить",Width=111};
+            var b=new Button{Content=label,ToolTip=target+"\nПравая кнопка — открепить",Width=106};
             b.Click+=delegate {
                 try{
                     if(Directory.Exists(target) || (File.Exists(target) && Path.GetExtension(target).Equals(".exe",StringComparison.OrdinalIgnoreCase))) Process.Start(target);

@@ -10,7 +10,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("AralShyq")]
 [assembly: AssemblyProduct("AralShyq")]
-[assembly: AssemblyFileVersion("0.10.0.0")]
+[assembly: AssemblyFileVersion("0.11.0.0")]
 
 partial class Dock {
     bool testing;
@@ -25,6 +25,7 @@ partial class Dock {
     T Find<T>(string name) where T:class { return win.FindName(name) as T; }
 
     void Refresh(){
+        if(Expanded && Find<Border>("MusicCard").IsVisible) SyncVolume();
         var battery=Forms.SystemInformation.PowerStatus;
         float level=battery.BatteryLifePercent;
         Find<TextBlock>("Power").Text=level>=0 && level<=1 && battery.BatteryChargeStatus!=Forms.BatteryChargeStatus.NoSystemBattery
@@ -97,8 +98,7 @@ partial class Dock {
             paused=null;
             Refresh();
         } else {
-            keybd_event(code,0,1,UIntPtr.Zero);
-            keybd_event(code,0,3,UIntPtr.Zero);
+            Transport(code);
         }
     }
 
@@ -147,9 +147,10 @@ partial class Dock {
         testing=test;
         if(!test) win.SourceInitialized+=delegate {SetupKey();};
         SetupSeek();
+        SetupPlayer();
         SetupExtras();
         SetupIsland();
-        win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape && !closing && Find<StackPanel>("Body").IsVisible) TogglePanel();};
+        win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape && Expanded){ if(Find<Border>("PlayerPicker").IsVisible) ClosePicker(); else TogglePanel(); }};
         var check=Find<CheckBox>("History");
         check.Checked+=delegate { sequence=GetClipboardSequenceNumber(); Find<StackPanel>("SearchTools").Visibility=Visibility.Visible; DrawHistory(); };
         check.Unchecked+=delegate { ClearHistory(); Find<StackPanel>("SearchTools").Visibility=Visibility.Collapsed; };
@@ -178,6 +179,7 @@ partial class Dock {
                 return;
             }
             if(win.Icon==null || Find<Button>("MusicTab")==null) throw new Exception("Brand and navigation");
+            if(Find<Slider>("Volume")==null || Find<Button>("ChoosePlayer")==null) throw new Exception("Player controls missing");
             double small=win.ActualWidth;
             for(int i=0;i<2;i++){
                 Find<Button>("Toggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -388,7 +390,30 @@ partial class Dock {
             System.Windows.Media.CompositionTarget.Rendering-=trace;
             Console.WriteLine("Notch: {0} render events, worst gap {1:0.0} ms, drift {2:0.0}/{3:0.0} DIP",count,maxGap,maxShift,maxTop);
             if(maxShift>2 || maxTop>1 || !Expanded || !temporary) throw new Exception("Notch drift");
+            if(shell.ActualHeight>445) throw new Exception("Player too tall");
+            if(LevelAt(-5,216)!=0 || LevelAt(108,216)!=50 || LevelAt(225,216)!=100) throw new Exception("Volume bounds");
+            var volume=Find<Slider>("Volume");
+            for(int percent=0;percent<=100;percent++) volume.Value=percent;
+            volume.Value=73;
+            Find<TextBlock>("PlayerName").Text="Авто · Плеер";
+            Find<Grid>("Times").Visibility=Visibility.Visible;
+            Find<TextBlock>("Elapsed").Text="01:58";
+            Find<TextBlock>("Length").Text="02:42";
+            var progress=Find<Grid>("SeekBar");
+            progress.Opacity=1;
+            progress.Height=20;
+            PreviewSeek(progress.ActualWidth*118/162);
+            Console.WriteLine("Volume range, sweep and compact height OK");
+            if(Find<TextBlock>("Percent").Text!="73%") throw new Exception("Volume binding");
+            pump(60);
             Preview("preview-open.png");
+            OpenPicker();
+            pump(220);
+            if(Find<StackPanel>("Players").Children.Count<1) throw new Exception("Player chooser");
+            ClosePicker();
+            Find<Grid>("Times").Visibility=Visibility.Collapsed;
+            progress.Opacity=0;
+            progress.Height=12;
             Pointer(false);
             for(int n=0;n<20 && (Expanded || closing || Math.Abs(shell.ActualWidth-narrow)>1);n++) pump(75);
             if(Expanded || closing || Math.Abs(shell.ActualWidth-narrow)>1) throw new Exception("Notch collapse: "+shell.ActualWidth+" expected "+narrow+" closing="+closing);

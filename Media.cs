@@ -105,17 +105,27 @@ partial class Dock {
         }
     }
     GlobalSystemMediaTransportControlsSession SelectedSession(){
-#if SEEK_TEST
-        if(testSession!=null) return testSession;
-#endif
+        if(manual!=null){
+            int index=0;
+            foreach(var item in manager.GetSessions()){
+                if(item.SourceAppUserModelId!=manualId) continue;
+                if(index++==manualIndex) return manual=item;
+            }
+            manual=null;
+            Message("Плеер закрыт · выбран автоматический режим");
+        }
         return manager.GetCurrentSession();
     }
     async void UpdateMedia(){
         if(loading || DateTime.UtcNow<nextAttempt) return;
         loading=true;
+        int version=selectionVersion;
         try {
             if(manager==null) manager=await Read(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
+            if(version!=selectionVersion) return;
             var session=SelectedSession();
+            visibleSession=session;
+            Find<TextBlock>("PlayerName").Text=manual==null?(session==null?"Авто":"Авто · "+PlayerLabel(session)):PlayerLabel(session);
             var bar=Find<Grid>("SeekBar");
 
             seekSession=null;
@@ -162,6 +172,7 @@ partial class Dock {
             }
             if(!dragging) PreviewSeek(length>0 ? bar.ActualWidth*position/length : 0);
             var data=await Read(session.TryGetMediaPropertiesAsync());
+            if(version!=selectionVersion) return;
             if(testing) Console.WriteLine("Metadata OK: "+status+", title="+!string.IsNullOrWhiteSpace(data.Title));
             string title=data.Title??"", artist=data.Artist??"";
             if(paused && lastTrack!=null && lastTrack.StartsWith(session.SourceAppUserModelId+"\n",StringComparison.Ordinal)){
@@ -205,6 +216,7 @@ partial class Dock {
                        current.SourceAppUserModelId!=session.SourceAppUserModelId) return;
                 }
             }
+            if(version!=selectionVersion) return;
             lastTrack=key;
             Present(playing,string.IsNullOrWhiteSpace(title)?"Медиаплеер":title,artist,image,color,paused);
         } catch(Exception ex){
@@ -217,6 +229,6 @@ partial class Dock {
             if(testing){ Console.Error.WriteLine(ex); Environment.ExitCode=2; }
             System.Diagnostics.Debug.WriteLine(ex);
             if(manager==null) Find<TextBlock>("Artist").Text="Доступны системные медиакнопки";
-        } finally { loading=false; }
+        } finally { loading=false; if(version!=selectionVersion) UpdateMedia(); }
     }
 }
