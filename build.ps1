@@ -2,14 +2,14 @@ Set-Location $PSScriptRoot
 $ErrorActionPreference = 'Stop'
 $fx = "$env:windir\Microsoft.NET\Framework64\v4.0.30319"
 $refs = @("/r:$fx\WPF\PresentationCore.dll","/r:$fx\WPF\PresentationFramework.dll","/r:$fx\WPF\WindowsBase.dll","/r:System.Xaml.dll","/r:System.Windows.Forms.dll")
-& "$fx\csc.exe" /nologo /codepage:65001 @refs /out:Checks.exe Checks.cs Logic.cs
+& "$fx\csc.exe" /nologo /codepage:65001 @refs /out:Checks.exe Checks.cs Logic.cs Spectrum.cs
 if ($LASTEXITCODE) { throw 'Compile checks' }
 .\Checks.exe
 if ($LASTEXITCODE) { throw 'Tests failed' }
 $gac="$env:windir/Microsoft.NET/assembly/GAC_MSIL"
 $refs+=@("/r:$fx/System.Runtime.WindowsRuntime.dll","/r:$gac/System.Runtime/v4.0_4.0.0.0__b03f5f7f11d50a3a/System.Runtime.dll","/r:$gac/System.Threading.Tasks/v4.0_4.0.0.0__b03f5f7f11d50a3a/System.Threading.Tasks.dll")
 foreach($name in 'Media','Foundation','Storage'){ $refs+="/r:$env:windir/System32/WinMetadata/Windows.$name.winmd" }
-& "$fx\csc.exe" /nologo /codepage:65001 @refs /resource:Dock.xaml /target:winexe /out:PulseDock.next.exe Dock.cs Logic.cs Media.cs Controls.cs Extras.cs Island.cs Artwork.cs
+& "$fx\csc.exe" /nologo /codepage:65001 @refs /resource:Dock.xaml /target:winexe /out:PulseDock.next.exe Dock.cs Logic.cs Media.cs Controls.cs Extras.cs Island.cs Artwork.cs Spectrum.cs
 if ($LASTEXITCODE) { throw 'Build failed' }
 .\PulseDock.next.exe --test | Out-Host
 if ($LASTEXITCODE) { throw 'Window test failed' }

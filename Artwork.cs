@@ -112,13 +112,13 @@ partial class Dock {
     }
     void Labels(bool mini,string title,string artist){
         var labels=Find<StackPanel>(mini?"MiniLabels":"FullLabels");
-        var name=(TextBlock)labels.Children[0];
+        var name=Find<TextBlock>(mini?"MiniTitle":"Track");
         var by=(TextBlock)labels.Children[1];
         if(name.Text==title && by.Text==artist) return;
         if(SystemParameters.ClientAreaAnimation && labels.IsVisible && (!mini || miniVisible)){
             var parent=(Grid)labels.Parent;
             var old=new StackPanel{Margin=labels.Margin,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
-            foreach(TextBlock line in labels.Children){
+            foreach(TextBlock line in new[]{name,by}){
                 old.Children.Add(new TextBlock{Text=line.Text,FontSize=line.FontSize,FontWeight=line.FontWeight,
                     Foreground=line.Foreground,Margin=line.Margin,Visibility=line.Visibility,LineHeight=line.LineHeight,
                     LineStackingStrategy=line.LineStackingStrategy,TextTrimming=TextTrimming.CharacterEllipsis});
@@ -131,6 +131,7 @@ partial class Dock {
             Slide(labels,10,0,320);
         }
         name.Text=title;
+        if(mini) ScrollTitle();
         by.Text=artist;
         by.Visibility=artist.Length==0?Visibility.Collapsed:Visibility.Visible;
         name.ToolTip=artist.Length==0?title:title+" · "+artist;

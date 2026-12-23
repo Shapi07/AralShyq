@@ -63,6 +63,7 @@ partial class Dock {
         bool show=playingNow && !Expanded;
         if(show==miniVisible) return;
         miniVisible=show;
+        ScrollTitle();
         var mini=Find<Grid>("Mini");
         var span=TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation?(show?250:175):0);
         var ease=new CubicEase{EasingMode=EasingMode.EaseInOut};
@@ -77,30 +78,110 @@ partial class Dock {
         Labels(true,title.Replace('\n',' ').Replace('\r',' ').Trim(),artist.Replace('\n',' ').Replace('\r',' ').Trim());
         Art(true,source as System.Windows.Media.Imaging.BitmapSource);
     }
+    OutputMeter meter;
+    readonly ScaleTransform[] scales=new ScaleTransform[5];
+    readonly double[] levels=new double[5];
     bool animated;
     void AnimatePulse(bool playing){
-        bool active=playing && SystemParameters.ClientAreaAnimation;
-        if(animated==active) return;
+        bool active=playing && SystemParameters.ClientAreaAnimation && !testing;
+        if(animated==active && scales[0]!=null) return;
         animated=active;
-        int n=0;
+        int i=0;
         foreach(Border bar in Find<StackPanel>("Pulse").Children){
-            var scale=new ScaleTransform();
             bar.RenderTransformOrigin=new Point(.5,.5);
-            bar.RenderTransform=scale;
-            if(!active) continue;
-            var bounce=new DoubleAnimation(.48,18/bar.Height,TimeSpan.FromMilliseconds(190+(n*83)%210)){
-                EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut},
-                AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever
-            };
-            scale.BeginAnimation(ScaleTransform.ScaleYProperty,bounce);
-            n++;
+            bar.RenderTransform=scales[i]=new ScaleTransform();
+            levels[i++]=0;
         }
+        if(active){
+            meter=new OutputMeter();
+            meter.Start();
+            CompositionTarget.Rendering+=DrawSpectrum;
+        }else{
+            CompositionTarget.Rendering-=DrawSpectrum;
+            if(meter!=null) meter.Stop();
+            meter=null;
+        }
+    }
+    readonly System.Diagnostics.Stopwatch audioClock=System.Diagnostics.Stopwatch.StartNew();
+    double lastDraw;
+    void DrawSpectrum(object sender,EventArgs e){
+        if(meter==null) return;
+        double now=audioClock.Elapsed.TotalMilliseconds;
+        double dt=now-lastDraw;
+        if(dt<12) return;
+        lastDraw=now;
+        ApplySpectrum(meter.Levels,dt);
+    }
+    void ApplySpectrum(double[] values,double dt){
+        int i=0;
+        foreach(Border bar in Find<StackPanel>("Pulse").Children){
+            double target=Math.Min(1,Math.Sqrt(values[i]*(3.4+i*1.4)));
+            double ease=1-Math.Exp(-dt/(target>levels[i]?24:145));
+            levels[i]+=(target-levels[i])*ease;
+            if(levels[i]<.001) levels[i]=0;
+            scales[i].ScaleY=(3+17*levels[i])/bar.Height;
+            i++;
+        }
+    }
+
+    void ScrollTitle(){
+        var title=Find<TextBlock>("MiniTitle");
+        var repeat=Find<TextBlock>("RepeatTitle");
+        var strip=Find<StackPanel>("TitleStrip");
+        var move=new TranslateTransform();
+        strip.RenderTransform=move;
+        repeat.Visibility=Visibility.Collapsed;
+        title.Width=double.NaN;
+        title.Measure(new Size(double.PositiveInfinity,16));
+        double length=title.DesiredSize.Width;
+        var window=Find<Canvas>("TitleWindow");
+        window.OpacityMask=null;
+        const double viewport=136;
+        if(length<=viewport) return;
+        if(!SystemParameters.ClientAreaAnimation){
+            title.Width=viewport;
+            return;
+        }
+        if(!miniVisible) return;
+        var mask=new LinearGradientBrush{MappingMode=BrushMappingMode.Absolute,StartPoint=new Point(0,0),EndPoint=new Point(viewport,0)};
+        var leading=new GradientStop(Colors.Black,0);
+        mask.GradientStops.Add(leading);
+        mask.GradientStops.Add(new GradientStop(Colors.Black,.05));
+        mask.GradientStops.Add(new GradientStop(Colors.Black,.91));
+        mask.GradientStops.Add(new GradientStop(Colors.Transparent,1));
+        window.OpacityMask=mask;
+        repeat.Text=title.Text;
+        repeat.Visibility=Visibility.Visible;
+        double travel=length+32;
+        var slide=new DoubleAnimationUsingKeyFrames{RepeatBehavior=RepeatBehavior.Forever};
+        slide.KeyFrames.Add(new LinearDoubleKeyFrame(0,TimeSpan.FromSeconds(1.2)));
+        slide.KeyFrames.Add(new LinearDoubleKeyFrame(-travel,TimeSpan.FromSeconds(1.2+travel/32)));
+        double cycle=1.2+travel/32;
+        var shade=new ColorAnimationUsingKeyFrames{RepeatBehavior=RepeatBehavior.Forever};
+        shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Black,TimeSpan.FromSeconds(1.2)));
+        shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Transparent,TimeSpan.FromSeconds(1.42)));
+        shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Transparent,TimeSpan.FromSeconds(cycle-.28)));
+        shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Black,TimeSpan.FromSeconds(cycle)));
+        leading.BeginAnimation(GradientStop.ColorProperty,shade);
+        move.BeginAnimation(TranslateTransform.XProperty,slide);
+    }
+    void ShapeIsland(){
+        bool docked=Find<CheckBox>("Notch").IsChecked==true && edge!="West" && edge!="East" && !top.HasValue;
+        var shell=Find<Border>("Shell");
+        if(docked==(shell.CornerRadius.TopLeft==0)) return;
+        shell.CornerRadius=docked?new CornerRadius(0,0,19,19):new CornerRadius(21);
+        shell.BorderThickness=docked?new Thickness(1,0,1,1):new Thickness(1);
+        shell.Padding=docked?new Thickness(5,4,5,6):new Thickness(5);
     }
     void SetupIsland(){
         win.MouseEnter+=delegate { if(!testing || motionTest) Pointer(true); };
         win.MouseLeave+=delegate { if(!testing || motionTest) Pointer(false); };
         hoverDelay.Tick+=delegate { HoverTick(); };
-        win.Closed+=delegate {hoverDelay.Stop();};
+        win.Closed+=delegate {hoverDelay.Stop(); AnimatePulse(false);};
+        var notch=Find<CheckBox>("Notch");
+        notch.Checked+=delegate { HandleAction("North"); };
+        notch.Unchecked+=delegate { Center(); };
+        if(!testing && !top.HasValue) notch.IsChecked=true;
         Find<CheckBox>("Hover").Unchecked+=delegate {hoverDelay.Stop(); temporary=false; Mark();};
         Find<Button>("Toggle").PreviewMouseWheel+=(s,e)=>{
             byte key=(byte)(e.Delta>0?175:174);

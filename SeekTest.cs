@@ -87,6 +87,8 @@ partial class Dock {
                 props.Thumbnail=Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(artwork);
                 item.ApplyDisplayProperties(props);
                 player.Source=item;
+                var meter=new OutputMeter();
+                meter.Start();
                 player.Play();
                 for(int i=0;i<35;i++){
                     await Task.Delay(300);
@@ -108,6 +110,9 @@ partial class Dock {
                         Console.WriteLine("Expected {0}s, actual {1:0.00}s",ratio*60,actual);
                         if(Math.Abs(actual-ratio*60)>2) throw new Exception("Position mismatch");
                     }
+                    meter.Stop();
+                    Console.WriteLine("Meter: "+meter.Status+" packets="+meter.Packets);
+                    if(!meter.Status.StartsWith("Output") || meter.Packets==0) throw new Exception("Audio meter");
                     return;
                 }
                 throw new Exception("No matching test session: "+player.PlaybackSession.PlaybackState);

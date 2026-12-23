@@ -99,6 +99,7 @@ partial class Dock {
 
     double? centerX, top;
     void Center(){
+        ShapeIsland();
         Rect r=WorkArea();
         if(edge=="West" || edge=="East"){
             win.Left=edge=="West" ? r.Left+8 : r.Right-win.ActualWidth-8;
@@ -106,7 +107,7 @@ partial class Dock {
             return;
         }
         win.Left=Math.Max(r.Left,Math.Min(r.Right-win.ActualWidth,(centerX ?? r.Left+r.Width/2)-win.ActualWidth/2));
-        win.Top=Math.Max(r.Top,Math.Min(r.Bottom-win.ActualHeight,top ?? r.Top+8));
+        win.Top=Math.Max(r.Top,Math.Min(r.Bottom-win.ActualHeight,top ?? r.Top+(Find<CheckBox>("Notch").IsChecked==true?0:8)));
     }
     void Preview(string filename){
         var view=(FrameworkElement)win.Content;
@@ -311,6 +312,39 @@ partial class Dock {
             ShowMini(true,new string('Я',190),"",null);
             pump(340);
             if(Math.Abs(win.ActualWidth-musicWidth)>1) throw new Exception("Long title resize");
+            var strip=Find<StackPanel>("TitleStrip");
+            pump(1500);
+            if(SystemParameters.ClientAreaAnimation && strip.RenderTransform.Value.OffsetX>-5) throw new Exception("Marquee");
+            Console.WriteLine("Marquee offset {0:0.0}",strip.RenderTransform.Value.OffsetX);
+            ShowMini(true,"Волна","",null);
+            pump(370);
+            if(strip.RenderTransform.Value.OffsetX!=0 || Find<TextBlock>("RepeatTitle").IsVisible) throw new Exception("Short title");
+            Find<CheckBox>("Notch").IsChecked=true;
+            pump(100);
+            if(Math.Abs(win.Top-SystemParameters.WorkArea.Top)>1) throw new Exception("Notch");
+            Present(true,"Полярное сияние — вечерняя версия","Северный ветер",cool);
+            var tone=new Bands(48000);
+            for(int n=0;n<4800;n++) tone.Push(.15*Math.Sin(2*Math.PI*820*n/48000));
+            ApplySpectrum(tone.Take(),60);
+            if(levels[2]<=levels[0] || levels[2]<=levels[4]) throw new Exception("Band rendering");
+            pump(850);
+            Preview("preview-notch.png");
+            if(SystemParameters.ClientAreaAnimation){
+                var travel=Find<TextBlock>("MiniTitle").DesiredSize.Width+32;
+                double threshold=-travel+14;
+                bool nearEnd=false,wrapped=false;
+                for(int j=0;j<135 && !wrapped;j++){
+                    pump(100);
+                    double offset=strip.RenderTransform.Value.OffsetX;
+                    if(offset<threshold) nearEnd=true;
+                    if(nearEnd && offset>-2) wrapped=true;
+                }
+                if(!wrapped) throw new Exception("Marquee loop");
+                Console.WriteLine("Marquee wrapped OK");
+            }
+            ApplySpectrum(new double[5],1500);
+            if(levels[2]!=0) throw new Exception("Meter decay");
+            Find<CheckBox>("Notch").IsChecked=false;
             TogglePanel();
             pump(400);
             if(win.ActualWidth>385 || Find<Grid>("Mini").ActualWidth>1) throw new Exception("Duplicate header");
