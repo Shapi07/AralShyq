@@ -10,7 +10,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("AralShyq")]
 [assembly: AssemblyProduct("AralShyq")]
-[assembly: AssemblyFileVersion("0.13.0.0")]
+[assembly: AssemblyFileVersion("0.14.0.0")]
 
 partial class Dock {
     bool testing;
@@ -161,7 +161,7 @@ partial class Dock {
             win.SourceInitialized+=delegate {ApplyPrefs("");};
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"--settings")>=0)
                 win.Loaded+=delegate {if(settings==null)OpenSettings();};
-            win.Closed+=delegate {if(settings!=null)settings.Close();};
+            win.Closed+=delegate {CloseDesktop();if(settings!=null)settings.Close();};
             check.Click+=delegate {
                 prefs["history"]=check.IsChecked==true?"1":"0";
                 SavePrefs();
@@ -169,7 +169,7 @@ partial class Dock {
             };
         }
         var tick=new DispatcherTimer{ Interval=TimeSpan.FromMilliseconds(500) };
-        tick.Tick+=delegate { Refresh(); if(++ticks%2==0) UpdateMedia(); };
+        tick.Tick+=delegate { TickClock();Refresh(); if(++ticks%2==0) UpdateMedia(); };
         Refresh();
         tick.Start();
         if(test){

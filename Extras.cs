@@ -126,6 +126,7 @@ partial class Dock {
     readonly List<string> pins=new List<string>();
     readonly string pinFile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PulseDock","pins.txt");
     void SavePins(){
+        UpdateDesktop("pins");
         DrawPins();
         try {
             Directory.CreateDirectory(Path.GetDirectoryName(pinFile));

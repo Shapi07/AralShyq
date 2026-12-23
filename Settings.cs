@@ -85,6 +85,7 @@ partial class Dock {
         if(init || key=="tab") ShowSection(Opt("tab",2)==0);
         Find<Grid>("Shortcuts").Visibility=Opt("apps",2)==0?Visibility.Visible:Visibility.Collapsed;
         Find<TextBlock>("Power").Visibility=Opt("battery",2)==0?Visibility.Visible:Visibility.Collapsed;
+        UpdateDesktop(key);
         AnimatePulse(playingNow);
         Theme(hasTrack || Expanded?swatch:null,true);
         Find<Button>("MusicTab").Content=L("Музыка|Музыка|Music");
@@ -254,6 +255,9 @@ partial class Dock {
             Choice("tab","При запуске|Іске қосқанда|Startup tab","Музыка|Музыка|Music","Инструменты|Құралдар|Tools");
             Switch("scroll","Прокрутка названий|Атауларды айналдыру|Scroll track titles",true);break;
         case 5:
+            Switch("clockWidget","Часы на рабочем столе|Жұмыс үстеліндегі сағат|Desktop clock",false);
+            Choice("face","Стиль часов|Сағат стилі|Clock style","Minimal","Retro Flip","Mono","Mond");
+            Card("↔   70 – 160%","Перетащите часы мышью. Масштаб меняется колёсиком.|Сағатты сүйреңіз. Дөңгелекпен өлшемін өзгертіңіз.|Drag to move. Scroll to resize.");
             Switch("battery","Заряд батареи|Батарея заряды|Battery",true);
             Switch("apps","Ярлыки приложений|Қолданба белгішелері|App shortcuts",true);
             Card("Стартовые ярлыки|Таңбашалар|Pinned apps","Перетащите папку или .exe на остров. Правый клик удаляет ярлык.|Қалтаны не .exe файлын аралға сүйреңіз. Оң жақ батырмамен өшіріңіз.|Drop folders or .exe files on the island. Right-click to remove.");
@@ -263,13 +267,18 @@ partial class Dock {
             Card("10 + 3","До 10 текстов и 3 изображений в памяти, включая секреты. Отключение очищает историю.|Жадта 10 мәтін мен 3 сурет, оның ішінде құпия деректер болуы мүмкін. Өшіргенде тазаланады.|Up to 10 texts and 3 images in memory, including secrets. Turning off clears them.")
                 .Children.Add(Chip("Очистить|Тазалау|Clear",false,delegate{ClearHistory();}));break;
         case 7:
+            Switch("launcher","Панель AralShyq Dock|AralShyq Dock тақтасы|AralShyq Dock",false);
+            Card("Windows","Dock поверх окон. Панель Windows остаётся доступной. Добавляйте ярлыки, перетаскивая их на остров.|Dock терезелер үстінде. Windows тақтасы қолжетімді. Таңбашаларды аралға сүйреңіз.|Dock floats above windows. The Windows taskbar stays available. Drag shortcuts to the island.");
+            Choice("dockStyle","Форма|Пішін|Style","Island","Notch");
+            Choice("side","Положение Dock|Dock орны|Dock position","Снизу|Төменде|Bottom","Слева|Сол жақ|Left","Справа|Оң жақ|Right");
+            Choice("dockSize","Размер Dock|Dock өлшемі|Dock size","100%","85%","115%","130%");
             Switch("task","Значок на панели задач|Тапсырмалар тақтасының белгішесі|Show taskbar icon",false);
             Card("AralShyq","Значок в трее остаётся доступен. Правый клик открывает меню.|Белгіше жүйелік науада қалады. Оң жақ батырма мәзірді ашады.|The tray icon stays available. Right-click for the menu.");break;
         case 8:
             Choice("zoom","Масштаб острова|Арал өлшемі|Island scale","100%","90%","110%","120%");
             Choice("font","Название трека и часы|Ән атауы мен сағат|Track title & clock","M","S","L");break;
         case 9:Choice("lang","Настройки и навигация|Баптаулар мен мәзір|Settings & navigation","Русский","Қазақша","English");break;
-        case 10:Card("AralShyq  0.13.0","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
+        case 10:Card("AralShyq  0.14.0","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
         case 11:
             Card("Ctrl + Alt + D","Показать или свернуть остров|Аралды ашу немесе жабу|Toggle the island");
             Card("GitHub Issues").Children.Add(Link("Сообщить об ошибке|Қате туралы хабарлау|Report a bug","/issues/new"));break;
@@ -306,6 +315,7 @@ partial class Dock {
             var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();
             encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(frame));
             using(var file=File.Create("preview-settings.png"))encoder.Save(file);
+            TestDesktop();
             settings.Close();
             Console.WriteLine("12 settings pages x 3 languages, save and restore OK");
         }finally{checkingPrefs=false;File.Delete(prefFile);}
