@@ -17,15 +17,17 @@ partial class Dock {
         inside=over;
         hoverDelay.Stop();
         if(!over) manualClose=false;
-        if(over && (Expanded || manualClose || Find<CheckBox>("Hover").IsChecked!=true)) return;
-        if(!over && !temporary) return;
+        if(over && (quickOpen || Expanded || manualClose || Find<CheckBox>("Hover").IsChecked!=true)) return;
+        if(!over && !temporary && !quickOpen) return;
         hoverDelay.Interval=TimeSpan.FromMilliseconds(over?new[]{95,200,400}[Opt("delay",3)]:330);
         hoverDelay.Start();
     }
     void HoverTick(){
         if(dragging || (!testing && (Mouse.Captured!=null || Mouse.LeftButton==MouseButtonState.Pressed))) return;
         hoverDelay.Stop();
+        if(!inside && quickOpen){Quick(false);return;}
         if(inside && !Expanded && !manualClose && Find<CheckBox>("Hover").IsChecked==true){
+            if(hasTrack && Opt("quick",2)==1){Quick(true);return;}
             TogglePanel();
             temporary=true;
             Mark();
@@ -37,6 +39,7 @@ partial class Dock {
     }
     void HeaderClick(){
         hoverDelay.Stop();
+        if(quickOpen)ShowSection(true);
         if(temporary && Expanded){
             temporary=false;
             Mark();
@@ -72,7 +75,10 @@ partial class Dock {
     }
     void ShowMini(bool playing,string title,string artist,ImageSource source,bool paused=false){
         playingNow=playing;
+        UpdateVinyl();
         hasTrack=playing || paused;
+        if(!hasTrack && quickOpen)Quick(false,true);
+        Find<Button>("QuickPlay").Content=playing?"\uE769":"\uE768";
         Find<StackPanel>("Pulse").Visibility=paused?Visibility.Collapsed:Visibility.Visible;
         Find<TextBlock>("Paused").Visibility=paused?Visibility.Visible:Visibility.Collapsed;
         AnimatePulse(playing);
@@ -87,7 +93,7 @@ partial class Dock {
     bool animated;
     readonly double[] samples=new double[5];
     void SpectrumRate(bool battery){
-        int ms=battery?41:30;
+        int ms=Eco?65:battery?41:30;
         audioInterval=ms;
         SetPlaybackRate();
         if(meter!=null)meter.Interval=ms;

@@ -86,6 +86,21 @@
      <Border Name="LockMark" Visibility="Collapsed" Background="#193D38" Margin="12,0,0,0" Padding="8,2" CornerRadius="9" VerticalAlignment="Center"><TextBlock FontSize="11" Foreground="#97F9DA">Закреплено</TextBlock></Border>
     </StackPanel>
    </Button>
+   <Border Name="Notice" Visibility="Collapsed" Height="0" ClipToBounds="True" Background="#1CFFFFFF" CornerRadius="11" Margin="6,0" IsHitTestVisible="False">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+     <TextBlock Name="NoticeIcon" FontFamily="Segoe MDL2 Assets" Foreground="#8DECD2" FontSize="15" Margin="6,0"/>
+     <TextBlock Name="NoticeText" MaxWidth="156" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Margin="0,0,8,0"/>
+    </StackPanel>
+   </Border>
+   <Grid Name="Quick" Height="0" Visibility="Collapsed" ClipToBounds="True">
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.FontFamily="Segoe MDL2 Assets" TextElement.FontSize="17">
+     <Button Tag="177" Width="43" Background="Transparent" ToolTip="Предыдущий">&#xE892;</Button>
+     <Button Name="QuickPlay" Tag="179" Width="40" Height="36" Background="#8DECD2" Foreground="#09161C" ToolTip="Пуск / пауза">&#xE768;</Button>
+     <Button Tag="176" Width="43" Background="Transparent" ToolTip="Следующий">&#xE893;</Button>
+     <Border Background="#40FFFFFF" Width="1" Height="19" Margin="7,0"/>
+     <Button Name="QuickOpen" Width="40" Background="Transparent" ToolTip="Открыть плеер">&#xE70D;</Button>
+    </StackPanel>
+   </Grid>
    <ScrollViewer Name="Viewport" FocusVisualStyle="{x:Null}" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Name="Body" RenderTransformOrigin="0.5,0" Width="336" Margin="8,4,8,5" Visibility="Collapsed">
     <StackPanel.RenderTransform><ScaleTransform/></StackPanel.RenderTransform>
@@ -109,6 +124,7 @@
        <Border HorizontalAlignment="Left" VerticalAlignment="Center" Width="96" Height="96" CornerRadius="16" Background="#11262D">
         <Grid>
          <Image Name="FullNote" Width="96" Height="96" RenderOptions.BitmapScalingMode="HighQuality"/>
+         <Ellipse Name="Vinyl" Visibility="Collapsed" Stroke="#484852" StrokeThickness="1" Fill="#0C0C11"/>
          <Rectangle Name="FullArt" RadiusX="16" RadiusY="16"><Rectangle.Fill><ImageBrush x:Name="Cover" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Stretch="UniformToFill"/></Rectangle.Fill></Rectangle>
          <Border BorderThickness="1" CornerRadius="16" BorderBrush="#24FFFFFF"/>
         </Grid>
@@ -134,6 +150,13 @@
         </Grid>
        </StackPanel>
       </Grid>
+      <UniformGrid Rows="1" Name="MusicPlus" Visibility="Collapsed" Margin="0,1,0,4">
+       <Button Name="Favorite" ToolTip="Избранное · правый клик — список" FontSize="19" Foreground="#FFABBD">♡</Button>
+       <Button Name="Lyrics" ToolTip="Выбрать локальный текст .lrc">LRC</Button>
+       <Button Name="Shuffle" FontFamily="Segoe MDL2 Assets" ToolTip="Перемешать">&#xE8B1;</Button>
+       <Button Name="RepeatMode" FontFamily="Segoe MDL2 Assets" ToolTip="Повтор">&#xE8EE;</Button>
+      </UniformGrid>
+      <TextBlock Name="Line" Visibility="Collapsed" TextAlignment="Center" TextWrapping="Wrap" MaxHeight="60" Foreground="#B9F9E4" FontSize="15" Margin="4,5"/>
       <Grid Name="SeekBar" Background="Transparent" Height="12" Opacity="0" IsHitTestVisible="False" Margin="1,4,1,0">
        <Grid Height="4">
        <Border Background="#40474D" CornerRadius="2"/>
@@ -216,6 +239,9 @@
      </StackPanel>
     </Border>
     <StackPanel Name="ToolsPane" VerticalAlignment="Top" Visibility="Collapsed">
+     <StackPanel Name="WidgetRows" Margin="0,4"/>
+     <StackPanel Name="Shelf"/>
+     <ContentControl Name="Month" Visibility="Collapsed" HorizontalAlignment="Center"/>
     <Border Background="#15181D" Margin="0,10,0,3" Padding="6" CornerRadius="16">
      <StackPanel>
       <Grid>

@@ -10,7 +10,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("AralShyq")]
 [assembly: AssemblyProduct("AralShyq")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 partial class Dock {
     bool testing;
@@ -33,6 +33,7 @@ partial class Dock {
         var battery=Forms.SystemInformation.PowerStatus;
         onBattery=battery.PowerLineStatus==Forms.PowerLineStatus.Offline;
         SpectrumRate(onBattery);
+        UpdateVinyl();
         float level=battery.BatteryLifePercent;
         Find<TextBlock>("Power").Text=level>=0 && level<=1 && battery.BatteryChargeStatus!=Forms.BatteryChargeStatus.NoSystemBattery
             ? (battery.PowerLineStatus==Forms.PowerLineStatus.Online ? "⚡ " : "") + Math.Round(level*100)+"%" : "AralShyq";
@@ -87,6 +88,7 @@ partial class Dock {
         var button=e.Source as Button;
         if(button==null) return;
 
+        if(button.Name=="QuickOpen"){HeaderClick();return;}
         if(button.Name=="Quit"){ win.Close(); return; }
         if(button.Name=="Toggle"){
             HeaderClick();
@@ -162,6 +164,8 @@ partial class Dock {
         SetupPlayer();
         SetupExtras();
         SetupIsland();
+        SetupFeatures();
+        SetupWidgets();
         SetupTray();
         win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape && Expanded){ if(Find<Border>("PlayerPicker").IsVisible) ClosePicker(); else TogglePanel(); }};
         var check=Find<CheckBox>("History");
@@ -170,6 +174,8 @@ partial class Dock {
         if(!test){
             LoadPrefs();
             win.SourceInitialized+=delegate {ApplyPrefs("");};
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--interaction")>=0)section=2;
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--widgets")>=0)section=5;
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"--settings")>=0)
                 win.Loaded+=delegate {if(settings==null)OpenSettings();};
             win.Closed+=delegate {CloseDesktop();if(settings!=null)settings.Close();};
@@ -182,8 +188,10 @@ partial class Dock {
         var tick=new DispatcherTimer{ Interval=TimeSpan.FromMilliseconds(500) };
         tick.Tick+=delegate {
             ticks++;
+            FeatureTick();
+            WidgetTick();
             if(ticks%2==0)TickClock();
-            if(!onBattery || ticks%2==0)RefreshApps();
+            if(!onBattery || ticks%(Eco?4:2)==0)RefreshApps();
             Refresh();
             if(win.IsVisible && ticks%(onBattery && !Expanded && !playingNow?4:2)==0)UpdateMedia();
         };
@@ -522,6 +530,8 @@ partial class Dock {
             ToggleVisibility();
             if(!win.IsVisible) throw new Exception("Tray show");
             Console.WriteLine("Tray commands and motion OK");
+            CheckV12(pump);
+            CheckFeatures(pump);
             CheckPreferences(pump);
             win.Close();
         } else new Application().Run(win);

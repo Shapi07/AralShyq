@@ -86,6 +86,8 @@ partial class Dock {
         Find<Grid>("Shortcuts").Visibility=Opt("apps",2)==0?Visibility.Visible:Visibility.Collapsed;
         Find<TextBlock>("Power").Visibility=Opt("battery",2)==0?Visibility.Visible:Visibility.Collapsed;
         UpdateDesktop(key);
+        ApplyFeatures();
+        ApplyWidgets(key);
         AnimatePulse(playingNow);
         Theme(hasTrack || Expanded?swatch:null,true);
         Find<Button>("MusicTab").Content=L("Музыка|Музыка|Music");
@@ -124,6 +126,7 @@ partial class Dock {
         if(testing) settings.Opacity=0;
         else if(Expanded && temporary) TogglePanel();
         settings.Show();
+        Frost();
     }
     TextBlock Label(string s,double size,Brush color){
         return new TextBlock{Text=L(s),Foreground=color,FontSize=size,FontWeight=size>=15?FontWeights.SemiBold:FontWeights.Normal,
@@ -145,8 +148,8 @@ partial class Dock {
     ScrollViewer contentScroll;
     void PaintSettings(bool animate=false){
         double offset=animate || contentScroll==null?0:contentScroll.VerticalOffset;
-        int theme=Opt("theme",3);
-        bool dark=theme==1 || (theme==0 && object.Equals(Microsoft.Win32.Registry.GetValue(
+        int theme=Opt("theme",4);
+        bool dark=(theme==3 && Night()) || theme==1 || (theme==0 && object.Equals(Microsoft.Win32.Registry.GetValue(
             @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1),0));
         Func<int,int,Brush> color=(a,b)=>new SolidColorBrush(RGB(dark?a:b));
         settings.Background=color(0x101618,0xF1F5F5);
@@ -187,6 +190,7 @@ partial class Dock {
         BuildPage();
         contentScroll=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         root.Children.Add(contentScroll);settings.Content=root;
+        Frost();
         contentScroll.ScrollToVerticalOffset(offset);
         if(animate && Motion>0 && SystemParameters.ClientAreaAnimation){
             var t=TimeSpan.FromMilliseconds(200*Motion);
@@ -242,19 +246,27 @@ partial class Dock {
             Switch("top","Поверх окон|Терезелер үстінде|Always on top",true);break;
         case 2:
             Switch("hover","Раскрывать при наведении|Меңзегенде ашу|Expand on hover",true);
+            Switch("smartHide","Скрывать остров и Dock в полноэкранном режиме|Толық экранда арал мен Dock тақтасын жасыру|Hide island and Dock in full screen",false);
+            Switch("quick","Мини-плеер при наведении во время музыки|Меңзегенде шағын ойнатқыш · басып ашыңыз|Mini player on hover · click to expand",false);
+            Switch("notices","Уведомления · питание, звук, Bluetooth|Хабарлар · қуат, дыбыс, Bluetooth|Alerts · power, volume, Bluetooth",false);
+            Switch("spring","Пружинное раскрытие|Серпімді ашылу|Spring animation",false);
             Choice("delay","Задержка|Кідіріс|Hover delay","95 ms","200 ms","400 ms");
             Choice("motion","Раскрытие острова|Аралдың ашылуы|Expansion","Плавно|Бірқалыпты|Smooth","Быстро|Жылдам|Fast","Медленно|Баяу|Slow","Мгновенно|Бірден|Instant");
             Switch("shake","Встряхивание мыши|Тінтуірді сілку|Mouse shake",false);break;
         case 3:
-            Choice("theme","Тема настроек|Баптау тақырыбы|Settings theme","Windows","Тёмная|Қараңғы|Dark","Светлая|Жарық|Light");
+            Choice("theme","Тема настроек|Баптау тақырыбы|Settings theme","Windows","Тёмная|Қараңғы|Dark","Светлая|Жарық|Light","День / ночь|Күн / түн|Day / night");
             Choice("surface","Поверхность острова|Арал беті|Island surface","Solid","Glass","Acrylic","Rosé","Lavender","Peach","Sakura","Candy glass");
             Choice("base","Основа|Негіз|Base","Graphite","OLED Black","Midnight","Pine");
             Choice("accent","Цвет подсветки|Жарық түсі|Accent","Обложка|Мұқаба|Album art","Mint","Sky","Gold","Lilac");
+            Switch("frost","Матовое стекло настроек · Windows 11|Күңгірт шыны · Windows 11|Settings acrylic · Windows 11",false);
             Switch("eq","Эквалайзер в такт музыке|Музыка ырғағы|Audio visualizer",true);break;
         case 4:
+            Switch("vinyl","Виниловая пластинка|Винил|Spinning vinyl",false);
+            Switch("musicPlus","Избранное, LRC и режимы плеера|Таңдаулылар, LRC және режимдер|Favorites, LRC and playback modes",false);
             Choice("tab","При запуске|Іске қосқанда|Startup tab","Музыка|Музыка|Music","Инструменты|Құралдар|Tools");
             Switch("scroll","Прокрутка названий|Атауларды айналдыру|Scroll track titles",true);break;
         case 5:
+            WidgetSettings();
             Switch("clockWidget","Часы на рабочем столе|Жұмыс үстеліндегі сағат|Desktop clock",false);
             Choice("face","Стиль часов|Сағат стилі|Clock style","Minimal","Retro Flip","Mono","Mond","Aurora","Noir","Sunset");
             Card("↔   70 – 160%","Перетащите часы мышью. Масштаб меняется колёсиком.|Сағатты сүйреңіз. Дөңгелекпен өлшемін өзгертіңіз.|Drag to move. Scroll to resize.");
@@ -269,6 +281,8 @@ partial class Dock {
         case 7:
             Switch("launcher","Панель AralShyq Dock|AralShyq Dock тақтасы|AralShyq Dock",false);
             Card("Windows","Dock скрывает панель Windows на этом экране. Чтобы вернуть её, выключите Dock или нажмите последнюю кнопку на нём.|Dock осы экрандағы Windows тақтасын жасырады. Қайтару үшін Dock-ты өшіріңіз немесе соңғы батырманы басыңыз.|Dock hides the Windows taskbar on this display. Turn Dock off or click its last button to restore it.");
+            Switch("neighbors","Увеличение соседних значков|Көрші белгішелерді үлкейту|Magnify neighboring icons",false);
+            Switch("previews","Окна при наведении|Терезелерді алдын ала көру|Window previews",false);
             Choice("dockStyle","Форма|Пішін|Style","Island","Notch");
             Choice("side","Положение Dock|Dock орны|Dock position","Снизу|Төменде|Bottom","Слева|Сол жақ|Left","Справа|Оң жақ|Right");
             Choice("dockSize","Размер Dock|Dock өлшемі|Dock size","100%","85%","115%","130%");
@@ -278,7 +292,7 @@ partial class Dock {
             Choice("zoom","Масштаб острова|Арал өлшемі|Island scale","100%","90%","110%","120%");
             Choice("font","Название трека и часы|Ән атауы мен сағат|Track title & clock","M","S","L");break;
         case 9:Choice("lang","Настройки и навигация|Баптаулар мен мәзір|Settings & navigation","Русский","Қазақша","English");break;
-        case 10:Card("AralShyq  1.0.1","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
+        case 10:SystemSettings();Card("AralShyq  1.2.0","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
         case 11:
             Card("Ctrl + Alt + D","Показать или свернуть остров|Аралды ашу немесе жабу|Toggle the island");
             Card("GitHub Issues").Children.Add(Link("Сообщить об ошибке|Қате туралы хабарлау|Report a bug","/issues/new"));break;
@@ -305,8 +319,19 @@ partial class Dock {
             ((Button)((WrapPanel)row.Children[1]).Children[4]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             prefs["zoom"]="2";SavePrefs();LoadPrefs();ApplyPrefs("");
             if(Opt("surface",8)!=4 || Zoom!=1.1 || L("а|б|c")!="c")throw new Exception("Settings restore");
+            string[] options={"smartHide","quick","notices","spring"};
+            foreach(string key in options){
+                if(Opt(key,2)!=0)throw new Exception("Feature enabled by default");
+                prefs[key]="1";
+            }
+            SavePrefs();
             var restored=new Dock{prefFile=prefFile};
             restored.LoadPrefs();
+            foreach(string key in options){
+                if(restored.Opt(key,2)!=1)throw new Exception("Feature preference lost");
+                prefs.Remove(key);
+            }
+            Console.WriteLine("Four opt-in settings persisted OK");
             if(restored.Zoom!=1.1 || restored.Opt("surface",8)!=4)throw new Exception("Fresh settings");
             prefs["lang"]="0";
             PaintSettings();settings.UpdateLayout();

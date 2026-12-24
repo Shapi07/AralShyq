@@ -152,7 +152,9 @@ partial class Dock {
             scale.BeginAnimation(ScaleTransform.ScaleXProperty,anim);
             scale.BeginAnimation(ScaleTransform.ScaleYProperty,anim);
         };
-        b.MouseEnter+=delegate{grow(1.23);};b.MouseLeave+=delegate{grow(1);};
+        b.Tag=grow;
+        b.MouseEnter+=delegate{grow(1.23);Neighbors(row,b,1.09);};
+        b.MouseLeave+=delegate{grow(1);Neighbors(row,b,1);};
         b.Click+=delegate{
             try{action();}catch(System.ComponentModel.Win32Exception ex){MessageBox.Show(ex.Message,"AralShyq");}
         };

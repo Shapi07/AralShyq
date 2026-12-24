@@ -187,6 +187,7 @@ partial class Dock {
             var b=AddIcon(row,name,path,"\uE8A5",0x354256,delegate{LaunchApp(key);});
             DockMenu(b,key,pins.Contains(key,ignoreCase));
             if(app!=null){
+                AttachPreview(b,key);
                 var tile=(Border)b.Content;
                 b.Content=null;
                 var grid=new Grid();

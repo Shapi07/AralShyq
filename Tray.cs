@@ -7,6 +7,7 @@ using Forms=System.Windows.Forms;
 partial class Dock {
     Forms.NotifyIcon tray;
     void OpenFromTray(bool music){
+        smartHidden=false;
         if(!win.IsVisible) win.Show();
         hoverDelay.Stop();
         if(temporary) HeaderClick();
@@ -15,6 +16,9 @@ partial class Dock {
         win.Activate();
     }
     void ToggleVisibility(){
+        smartHidden=false;
+        Quick(false,true);
+        DismissNotice();
         if(!win.IsVisible){win.Show();Center();return;}
         hoverDelay.Stop();
         temporary=false;

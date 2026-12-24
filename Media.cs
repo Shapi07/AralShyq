@@ -129,6 +129,7 @@ partial class Dock {
         double length=(line.EndTime-line.StartTime).TotalSeconds;
         duration=length;
         double position=CurrentPosition(session,line,playback);
+        PlaybackDetails(playback,position);
         bar.Opacity=length>0?1:0;
         bar.Height=length>0?20:12;
         bar.IsHitTestVisible=length>0;
@@ -168,6 +169,7 @@ partial class Dock {
                 bar.IsHitTestVisible=false;
                 bar.Height=12;
                 lastTrack=null;
+                SongChanged();
 
                 Find<TextBlock>("Track").ToolTip=null;
 
@@ -232,12 +234,14 @@ partial class Dock {
             if(version!=selectionVersion) return;
             if(!changed && image==displayed && playing==playingNow && (playing||paused)==hasTrack)return;
             lastTrack=key;
+            if(changed)SongChanged();
             Present(playing,string.IsNullOrWhiteSpace(title)?"Медиаплеер":title,artist,image,color,paused);
         } catch(Exception ex){
             nextAttempt=DateTime.UtcNow.AddSeconds(3);
             if(manager==null || ex is System.Runtime.InteropServices.COMException){
                 Present(false,"Сейчас тихо","Запустите музыку или видео",null);
                 lastTrack=null;
+                SongChanged();
                 manager=null;
             }
             if(testing){ Console.Error.WriteLine(ex); Environment.ExitCode=2; }

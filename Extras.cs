@@ -34,6 +34,8 @@ partial class Dock {
     bool closing, motionTest;
     int transition;
     void TogglePanel(){
+        Quick(false,true);
+        DismissNotice();
         hoverDelay.Stop();
         var body=Find<StackPanel>("Body");
         var view=Find<ScrollViewer>("Viewport");
@@ -106,7 +108,7 @@ partial class Dock {
             };
             body.BeginAnimation(UIElement.OpacityProperty,fade);
             double initial=Math.Max(.25,(startWidth-shell.Padding.Left-shell.Padding.Right)/352);
-            var zoom=new DoubleAnimation(initial,open?1:small/352,span){EasingFunction=widen.EasingFunction};
+            var zoom=new DoubleAnimation(initial,open?1:small/352,span){EasingFunction=open?OpeningEase(widen.EasingFunction):widen.EasingFunction};
             body.RenderTransform.BeginAnimation(ScaleTransform.ScaleXProperty,zoom);
             body.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty,zoom);
             return;
@@ -119,7 +121,7 @@ partial class Dock {
         view.BeginAnimation(FrameworkElement.HeightProperty,reveal);
         view.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(Math.Max(header.DesiredSize.Width,width),open?352:small,time){EasingFunction=open?(IEasingFunction)ease:curve});
         body.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(opacity,open?1:0,time){EasingFunction=curve});
-        var size=new DoubleAnimation(.94+.06*opacity,open?1:.94,time){EasingFunction=ease};
+        var size=new DoubleAnimation(.94+.06*opacity,open?1:.94,time){EasingFunction=open?OpeningEase(ease):ease};
         body.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty,size);
         body.RenderTransform.BeginAnimation(ScaleTransform.ScaleXProperty,size);
     }
@@ -188,6 +190,7 @@ partial class Dock {
         win.Drop+=(s,e)=>{
             var files=e.Data.GetData(DataFormats.FileDrop) as string[];
             if(files==null) return;
+            if(Opt("shelf",2)>0 && AddShelf(files))return;
             foreach(string file in files){
                 if(pins.Count==3){ Message("До трёх ярлыков · ПКМ для удаления"); break; }
                 if(!Directory.Exists(file) && !Path.GetExtension(file).Equals(".exe",StringComparison.OrdinalIgnoreCase)){
