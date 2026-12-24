@@ -10,7 +10,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("AralShyq")]
 [assembly: AssemblyProduct("AralShyq")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 partial class Dock {
     bool testing;
@@ -134,7 +134,7 @@ partial class Dock {
             win=(Window)XamlReader.Load(stream);
 
         using(var logo=Assembly.GetExecutingAssembly().GetManifestResourceStream("Brand.png")){
-            var mark=System.Windows.Media.Imaging.BitmapFrame.Create(logo,System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            var mark=DecodeArtwork(logo);
             win.Icon=mark;
             Find<Image>("Brand").Source=mark;
             Find<Image>("FullNote").Source=mark;
@@ -151,6 +151,10 @@ partial class Dock {
             Center();
         };
         win.SizeChanged+=delegate { Center(); };
+        win.SourceInitialized+=delegate {
+            var source=(System.Windows.Interop.HwndSource)PresentationSource.FromVisual(win);
+            source.CompositionTarget.RenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
+        };
         win.AddHandler(Button.ClickEvent,new RoutedEventHandler(Click));
         testing=test;
         if(!test) win.SourceInitialized+=delegate {SetupKey();};
@@ -191,6 +195,10 @@ partial class Dock {
             tick.Stop();
             win.Opacity=0;
             win.Show();
+            if(!probe && inspect!=null){
+                try {inspect();} finally {win.Close();}
+                return;
+            }
             if(probe){
                 var frame=new DispatcherFrame();
                 var wait=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};
@@ -364,11 +372,11 @@ partial class Dock {
             if(Math.Abs(win.ActualWidth-musicWidth)>1) throw new Exception("Long title resize");
             var strip=Find<StackPanel>("TitleStrip");
             pump(1500);
-            if(SystemParameters.ClientAreaAnimation && strip.RenderTransform.Value.OffsetX>-5) throw new Exception("Marquee");
+            if(SystemParameters.ClientAreaAnimation && (!playbackTimer.IsEnabled || strip.RenderTransform.Value.OffsetX>-5)) throw new Exception("Marquee");
             Console.WriteLine("Marquee offset {0:0.0}",strip.RenderTransform.Value.OffsetX);
             ShowMini(true,"Волна","",null);
             pump(370);
-            if(strip.RenderTransform.Value.OffsetX!=0 || Find<TextBlock>("RepeatTitle").IsVisible) throw new Exception("Short title");
+            if(strip.RenderTransform.Value.OffsetX!=0 || Find<TextBlock>("RepeatTitle").IsVisible || playbackTimer.IsEnabled) throw new Exception("Short title timer");
             Find<CheckBox>("Notch").IsChecked=true;
             pump(100);
             if(Math.Abs(win.Top-SystemParameters.WorkArea.Top)>1) throw new Exception("Notch");
@@ -452,6 +460,9 @@ partial class Dock {
             pump(220);
             if(Find<StackPanel>("Players").Children.Count<1) throw new Exception("Player chooser");
             ClosePicker();
+            if(Find<StackPanel>("Players").Children.Count!=0)throw new Exception("Closed picker retains player sessions");
+            if(((System.Windows.Media.Imaging.BitmapSource)win.Icon).PixelWidth>224)throw new Exception("Oversized application icon");
+            Console.WriteLine("Picker cleanup and compact logo OK");
             Find<Grid>("Times").Visibility=Visibility.Collapsed;
             progress.Opacity=0;
             progress.Height=12;
@@ -479,7 +490,8 @@ partial class Dock {
             if(!playingNow || !miniVisible || Find<TextBlock>("Paused").IsVisible) throw new Exception("Resume");
             ShowMini(false,"","",null);
             pump(390);
-            if(Math.Abs(win.ActualWidth-small)>1) throw new Exception("Stop");
+            if(Math.Abs(win.ActualWidth-small)>1 || playbackTimer.IsEnabled) throw new Exception("Stop");
+            Console.WriteLine("Idle playback timer stopped OK");
             Console.WriteLine("Mini playback, title change, hover, pause OK");
             Present(false,"Сейчас тихо","Запустите музыку или видео",null);
             Find<CheckBox>("Notch").IsChecked=true;

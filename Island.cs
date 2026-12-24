@@ -85,11 +85,11 @@ partial class Dock {
     readonly ScaleTransform[] scales=new ScaleTransform[5];
     readonly double[] levels=new double[5];
     bool animated;
-    readonly DispatcherTimer spectrumTimer=new DispatcherTimer(DispatcherPriority.Background);
     readonly double[] samples=new double[5];
     void SpectrumRate(bool battery){
         int ms=battery?41:30;
-        spectrumTimer.Interval=TimeSpan.FromMilliseconds(ms);
+        audioInterval=ms;
+        SetPlaybackRate();
         if(meter!=null)meter.Interval=ms;
     }
     void AnimatePulse(bool playing){
@@ -103,26 +103,52 @@ partial class Dock {
             levels[i++]=0;
         }
         if(active){
-            meter=new OutputMeter{Interval=(int)spectrumTimer.Interval.TotalMilliseconds};
+            meter=new OutputMeter{Interval=audioInterval};
             meter.Start();
-            spectrumTimer.Start();
         }else{
-            spectrumTimer.Stop();
             if(meter!=null) meter.Stop();
             meter=null;
         }
+        SetPlaybackRate();
     }
     readonly System.Diagnostics.Stopwatch audioClock=System.Diagnostics.Stopwatch.StartNew();
     double lastDraw;
-    void DrawSpectrum(object sender,EventArgs e){
-        if(meter==null) return;
+    // A single UI tick updates both the spectrum and the visible titles.
+    // Elapsed time, not the number of dispatcher callbacks, determines distance.
+    sealed class Marquee {
+        public TranslateTransform Move;
+        public GradientStop Edge;
+        public double Start,Speed,Travel;
+        public void Draw(double now){
+            double cycle=1200+1000*Travel/Speed;
+            double phase=(now-Start)%cycle;
+            Move.X=-Speed*Math.Max(0,phase-1200)/1000;
+            double fade=Math.Min((phase-1200)/220,(cycle-phase)/280);
+            byte alpha=(byte)(255*(1-Math.Max(0,Math.Min(1,fade))));
+            if(Edge.Color.A!=alpha)Edge.Color=Color.FromArgb(alpha,0,0,0);
+        }
+    }
+    Marquee miniScroll,fullScroll;
+    readonly DispatcherTimer playbackTimer=new DispatcherTimer(DispatcherPriority.Render);
+    int audioInterval=30;
+    void SetPlaybackRate(){
+        bool scrolling=miniScroll!=null || fullScroll!=null;
+        if(!scrolling && !animated){playbackTimer.Stop();return;}
+        var interval=TimeSpan.FromMilliseconds(scrolling?30:audioInterval);
+        if(playbackTimer.Interval!=interval)playbackTimer.Interval=interval;
+        if(!playbackTimer.IsEnabled)playbackTimer.Start();
+    }
+    void DrawPlayback(object sender,EventArgs e){
         double now=audioClock.Elapsed.TotalMilliseconds;
+        if(miniScroll!=null)miniScroll.Draw(now);
+        if(fullScroll!=null)fullScroll.Draw(now);
+        if(meter==null)return;
         double dt=now-lastDraw;
-        if(dt<12) return;
         lastDraw=now;
         meter.ReadLevels(samples);
         ApplySpectrum(samples,dt);
     }
+
     void ApplySpectrum(double[] values,double dt){
         int i=0;
         foreach(Border bar in Find<StackPanel>("Pulse").Children){
@@ -137,6 +163,8 @@ partial class Dock {
     }
 
     void ScrollTitle(bool mini=true){
+        if(mini)miniScroll=null;else fullScroll=null;
+        SetPlaybackRate();
         var title=Find<TextBlock>(mini?"MiniTitle":"Track");
         var repeat=Find<TextBlock>(mini?"RepeatTitle":"FullRepeat");
         var strip=Find<StackPanel>(mini?"TitleStrip":"FullStrip");
@@ -165,20 +193,10 @@ partial class Dock {
         window.OpacityMask=mask;
         repeat.Text=title.Text;
         repeat.Visibility=Visibility.Visible;
-        double travel=length+32;
-        var slide=new DoubleAnimationUsingKeyFrames{RepeatBehavior=RepeatBehavior.Forever};
-        slide.KeyFrames.Add(new LinearDoubleKeyFrame(0,TimeSpan.FromSeconds(1.2)));
-        double cycle=1.2+travel/(mini?32:38);
-        slide.KeyFrames.Add(new LinearDoubleKeyFrame(-travel,TimeSpan.FromSeconds(cycle)));
-        var shade=new ColorAnimationUsingKeyFrames{RepeatBehavior=RepeatBehavior.Forever};
-        shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Black,TimeSpan.FromSeconds(1.2)));
-        shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Transparent,TimeSpan.FromSeconds(1.42)));
-        shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Transparent,TimeSpan.FromSeconds(cycle-.28)));
-        shade.KeyFrames.Add(new LinearColorKeyFrame(Colors.Black,TimeSpan.FromSeconds(cycle)));
-        Timeline.SetDesiredFrameRate(slide,30);
-        Timeline.SetDesiredFrameRate(shade,30);
-        leading.BeginAnimation(GradientStop.ColorProperty,shade);
-        move.BeginAnimation(TranslateTransform.XProperty,slide);
+        var scroll=new Marquee{Move=move,Edge=leading,Start=audioClock.Elapsed.TotalMilliseconds,
+            Speed=mini?32:38,Travel=length+32};
+        if(mini)miniScroll=scroll;else fullScroll=scroll;
+        SetPlaybackRate();
     }
     bool Docked {
         get { return Find<CheckBox>("Notch").IsChecked==true && edge!="West" && edge!="East" && !top.HasValue; }
@@ -221,7 +239,7 @@ partial class Dock {
         Find<Border>("Shell").SizeChanged+=delegate {ClipNotch();};
         win.MouseEnter+=(s,e)=>{ if(!testing || (motionTest && e.Timestamp==0)) Pointer(true); };
         win.MouseLeave+=(s,e)=>{ if(!testing || (motionTest && e.Timestamp==0)) Pointer(false); };
-        spectrumTimer.Tick+=DrawSpectrum;
+        playbackTimer.Tick+=DrawPlayback;
         win.IsVisibleChanged+=delegate{
             if(testing)return;
             AnimatePulse(playingNow);
@@ -229,7 +247,7 @@ partial class Dock {
             if(win.IsVisible)UpdateMedia();
         };
         hoverDelay.Tick+=delegate { HoverTick(); };
-        win.Closed+=delegate {hoverDelay.Stop(); AnimatePulse(false);};
+        win.Closed+=delegate {hoverDelay.Stop(); AnimatePulse(false);playbackTimer.Stop();};
         var notch=Find<CheckBox>("Notch");
         notch.Checked+=delegate { HandleAction("North"); };
         notch.Unchecked+=delegate { Center(); };

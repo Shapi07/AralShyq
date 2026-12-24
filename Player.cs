@@ -49,6 +49,7 @@ partial class Dock {
     }
     void ClosePicker(){
         Find<Border>("PlayerPicker").Visibility=Visibility.Collapsed;
+        Find<StackPanel>("Players").Children.Clear();
     }
     void Choose(Session target,int index=0){
         manual=target;

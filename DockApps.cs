@@ -49,6 +49,8 @@ partial class Dock {
         var apps=new List<DockApp>();
         int self;
         using(var current=Process.GetCurrentProcess())self=current.Id;
+        var cls=new StringBuilder(128);
+        var buf=new StringBuilder(2048);
         EnumWindows((h,data)=>{
             int pid,cloaked;
             GetWindowThreadProcessId(h,out pid);
@@ -56,14 +58,13 @@ partial class Dock {
             int flags=WindowStyleBits(h,-20);
             if((flags&0x40000)==0 && ((flags&0x8000080)!=0 || GetWindow(h,4)!=IntPtr.Zero))return true;
             if(DwmGetWindowAttribute(h,14,out cloaked,4)==0 && cloaked!=0)return true;
-            var cls=new StringBuilder(128);
-            GetClassName(h,cls,cls.Capacity);
-            if(cls.ToString()=="Progman" || cls.ToString()=="WorkerW" || cls.ToString().Contains("TrayWnd") || WindowLabel(h).Length==0)return true;
+            if(GetClassName(h,cls,cls.Capacity)==0)return true;
+            string kind=cls.ToString();
+            if(kind=="Progman" || kind=="WorkerW" || kind.Contains("TrayWnd") || GetWindowText(h,buf,2)==0)return true;
             string path="",key="#"+pid;
             var process=OpenProcess(0x1000,false,pid);
             if(process!=IntPtr.Zero){
                 try{
-                    var buf=new StringBuilder(2048);
                     int len=buf.Capacity;
                     if(QueryFullProcessImageName(process,0,buf,ref len)){
                         path=buf.ToString();

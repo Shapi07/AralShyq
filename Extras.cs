@@ -53,7 +53,7 @@ partial class Dock {
         if(open){
             body.Visibility=Visibility.Visible;
             SyncVolume();
-            if(!testing) UpdateMedia();
+            if(!testing) UpdateMedia(true);
         }
         ResizeMini();
         Theme(hasTrack || open ? swatch:null);
