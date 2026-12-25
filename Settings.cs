@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Input;
+using System.Windows.Automation;
 using Forms=System.Windows.Forms;
 
 partial class Dock {
@@ -115,13 +117,14 @@ partial class Dock {
         "О приложении|Қолданба туралы|About","Поддержка|Қолдау|Support"};
     void OpenSettings(){
         if(settings!=null){
-            settings.WindowState=WindowState.Normal;settings.Activate();return;
+            if(settings.WindowState==WindowState.Minimized)settings.WindowState=WindowState.Normal;
+            settings.Activate();return;
         }
-        settings=new Window{Title="AralShyq",Icon=win.Icon,Width=930,Height=710,MinWidth=660,MinHeight=430,
+        settings=new Window{UseLayoutRounding=true,SnapsToDevicePixels=true,Title="AralShyq",Icon=win.Icon,Width=930,Height=710,MinWidth=660,MinHeight=430,
             MaxHeight=SystemParameters.WorkArea.Height,MaxWidth=SystemParameters.WorkArea.Width,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,FontFamily=new FontFamily("Segoe UI"),FontSize=14};
-        settings.Closed+=delegate{settings=null;page=null;contentScroll=null;};
-        settings.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape) settings.Close();};
+        settings.Closed+=delegate{settings=null;page=null;contentScroll=null;sectionSearch=null;sidebar=null;};
+        settings.PreviewKeyDown+=(s,e)=>e.Handled=SettingsKey(e.Key,Keyboard.Modifiers);
         PaintSettings();
         if(testing) settings.Opacity=0;
         else if(Expanded && temporary) TogglePanel();
@@ -145,8 +148,36 @@ partial class Dock {
         b.Click+=delegate{click();};
         return b;
     }
-    ScrollViewer contentScroll;
+    ScrollViewer contentScroll,sidebar;
+    TextBox sectionSearch;
+    bool SettingsKey(Key key,ModifierKeys modifiers){
+        if(key==Key.F && modifiers==ModifierKeys.Control){
+            sectionSearch.Focus();sectionSearch.SelectAll();return true;
+        }
+        if(modifiers!=ModifierKeys.None)return false;
+        if(key==Key.Escape){
+            if(sectionSearch.Text.Length>0){sectionSearch.Clear();sectionSearch.Focus();}
+            else settings.Close();
+            return true;
+        }
+        if(key!=Key.Enter || !sectionSearch.IsKeyboardFocused)return false;
+        int match=Array.FindIndex(sections,item=>MatchesSection(item));
+        if(match>=0)Navigate(match);
+        return true;
+    }
+    bool MatchesSection(string item){
+        return L(item).IndexOf(sectionSearch.Text.Trim(),StringComparison.CurrentCultureIgnoreCase)>=0;
+    }
+    void Navigate(int index){
+        section=index;
+        sectionSearch.Clear();
+        PaintSettings(true);
+        var nav=(StackPanel)sidebar.Content;
+        var target=(Button)nav.Children[index+2];
+        target.Focus();target.BringIntoView();
+    }
     void PaintSettings(bool animate=false){
+        double navOffset=sidebar==null?0:sidebar.VerticalOffset;
         double offset=animate || contentScroll==null?0:contentScroll.VerticalOffset;
         int theme=Opt("theme",4);
         bool dark=(theme==3 && Night()) || theme==1 || (theme==0 && object.Equals(Microsoft.Win32.Registry.GetValue(
@@ -160,33 +191,53 @@ partial class Dock {
         var brand=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(10,0,0,20)};
         brand.Children.Add(new Image{Source=win.Icon,Width=36,Height=36,Margin=new Thickness(0,0,11,0)});
         brand.Children.Add(Label("AralShyq",21,inkBrush));nav.Children.Add(brand);
-        var search=new TextBox{Background=paper,Foreground=inkBrush,CaretBrush=inkBrush,BorderThickness=new Thickness(0),Padding=new Thickness(10,6,10,6),
+        var search=sectionSearch=new TextBox{Background=Brushes.Transparent,Foreground=inkBrush,CaretBrush=inkBrush,BorderThickness=new Thickness(0),Padding=new Thickness(10,6,10,6),
             ToolTip=L("Поиск разделов|Бөлімдерді іздеу|Search sections")};
-        var hint=Label("⌕   Поиск разделов|⌕   Бөлімдерді іздеу|⌕   Search sections",14,muted);
+        AutomationProperties.SetName(search,search.ToolTip.ToString());
+        var hint=Label("Поиск   ·   Ctrl+F|Іздеу   ·   Ctrl+F|Search   ·   Ctrl+F",14,muted);
         hint.Margin=new Thickness(10,0,0,0);hint.IsHitTestVisible=false;
         var box=new Grid{Margin=new Thickness(0,0,6,10)};
-        box.Children.Add(search);box.Children.Add(hint);nav.Children.Add(box);
-        var side=new ScrollViewer{Content=nav,Width=255,Background=paper,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        box.Children.Add(search);box.Children.Add(hint);
+        var searchFrame=new Border{Child=box,CornerRadius=new CornerRadius(10),Background=settings.Background,
+            BorderThickness=new Thickness(1),BorderBrush=Brushes.Transparent,Margin=box.Margin};
+        box.Margin=new Thickness(0);
+        search.GotKeyboardFocus+=delegate{searchFrame.BorderBrush=highlight;};
+        search.LostKeyboardFocus+=delegate{searchFrame.BorderBrush=Brushes.Transparent;};
+        nav.Children.Add(searchFrame);
+        var side=sidebar=new ScrollViewer{Focusable=false,Content=nav,Width=255,Background=paper,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         root.Children.Add(side);
         string icons="\uE81E\uE7F4\uE962\uE790\uE8A9\uE71D\uE77F\uE7F8\uE8D2\uE774\uE946\uE897";
         for(int i=0;i<sections.Length;i++){
             int index=i;
-            var b=Chip("",i==section,delegate{section=index;PaintSettings(true);});
+            var b=Chip("",i==section,delegate{Navigate(index);});
+            AutomationProperties.SetName(b,L(sections[i]));
             if(i!=section)b.Background=paper;
             var row=new DockPanel();
             var icon=Label(icons[i].ToString(),16,highlight);
             icon.FontFamily=new FontFamily("Segoe MDL2 Assets");icon.Margin=new Thickness(0,0,12,0);
             row.Children.Add(icon); row.Children.Add(Label(sections[i],14,i==section?highlight:inkBrush));
             b.Content=row;nav.Children.Add(b);
-            search.TextChanged+=delegate{
-                hint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;
-                b.Visibility=L(sections[index]).IndexOf(search.Text.Trim(),StringComparison.CurrentCultureIgnoreCase)>=0?Visibility.Visible:Visibility.Collapsed;
-            };
         }
-        page=new StackPanel{Margin=new Thickness(30,26,30,26)};
+        var empty=Label("Раздел не найден|Бөлім табылмады|No matching section",14,muted);
+        empty.Margin=new Thickness(10,8,0,0);empty.Visibility=Visibility.Collapsed;
+        nav.Children.Add(empty);
+        search.TextChanged+=delegate{
+            hint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;
+            bool found=false;
+            for(int i=0;i<sections.Length;i++){
+                bool match=MatchesSection(sections[i]);
+                nav.Children[i+2].Visibility=match?Visibility.Visible:Visibility.Collapsed;
+                found|=match;
+            }
+            empty.Visibility=found?Visibility.Collapsed:Visibility.Visible;
+            side.ScrollToTop();
+        };
+        side.ScrollToVerticalOffset(navOffset);
+        page=new StackPanel{Margin=new Thickness(26,18,26,16)};
         page.Children.Add(Label(sections[section],28,inkBrush));
         var sub=Label("Изменения сохраняются автоматически|Өзгерістер автоматты түрде сақталады|Changes save automatically",14,muted);
         sub.Margin=new Thickness(0,5,0,12);page.Children.Add(sub);
+        selectedChoice=null;
         BuildPage();
         contentScroll=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         root.Children.Add(contentScroll);settings.Content=root;
@@ -205,9 +256,11 @@ partial class Dock {
         if(description!="")group.Children.Add(Label(description,14,muted));
         var row=new WrapPanel{Margin=new Thickness(0,6,0,0)};
         group.Children.Add(row);
-        page.Children.Add(new Border{Background=paper,CornerRadius=new CornerRadius(17),Padding=new Thickness(18,14,16,14),Margin=new Thickness(0,12,0,0),Child=group});
+        page.Children.Add(new Border{Background=paper,CornerRadius=new CornerRadius(17),Padding=new Thickness(18,12,16,10),Margin=new Thickness(0,10,0,0),Child=group});
         return row;
     }
+    string focusChoice;
+    Button selectedChoice;
     void Choice(string key,string title,params string[] choices){
         var row=Card(title);
         int value=Opt(key,choices.Length);
@@ -216,8 +269,14 @@ partial class Dock {
             bool active=key=="monitor"?ReadPref(key)==choices[i] || (ReadPref(key)=="" && choices[i]==Forms.Screen.PrimaryScreen.DeviceName):value==i;
             var option=Chip((active?"✓  ":"")+L(choices[i]),active,delegate{
                 prefs[key]=key=="monitor"?choices[n]:n.ToString();
+                bool restore=row.IsKeyboardFocusWithin;
+                focusChoice=restore?key:null;
                 ApplyPrefs(key);SavePrefs();PaintSettings();
+                if(restore && selectedChoice!=null)selectedChoice.Focus();
+                focusChoice=null;selectedChoice=null;
             });
+            AutomationProperties.SetName(option,L(title)+" · "+option.Content);
+            if(active && focusChoice==key)selectedChoice=option;
             int[] palette=key=="surface"?new[]{0x121619,0x80C8D9,0x9BA7B8,0xDE7594,0xAC94EE,0xFFA670,0xFFB2CE,0x66DFE4}:
                 key=="base"?new[]{0x33373F,0,0x182858,0x145346}:
                 key=="accent"?new[]{0,0x36CAA0,0x54BAFF,0xE4AE36,0xBE93FF}:null;
@@ -230,9 +289,45 @@ partial class Dock {
             row.Children.Add(option);
         }
     }
+    static readonly ControlTemplate switchTemplate=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+        @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='CheckBox'>
+        <Border Background='Transparent' Padding='18,11'>
+          <DockPanel>
+            <Border DockPanel.Dock='Right' Name='track' CornerRadius='12' Width='44' Height='24' Margin='16,0,0,0' Background='#66777B'>
+              <Ellipse Name='thumb' Width='18' Height='18' Margin='3' HorizontalAlignment='Left' Fill='White'/>
+            </Border>
+            <ContentPresenter VerticalAlignment='Center'/>
+          </DockPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property='IsChecked' Value='True'>
+            <Setter TargetName='track' Property='Background' Value='#007F70'/>
+            <Setter TargetName='thumb' Property='HorizontalAlignment' Value='Right'/>
+          </Trigger>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='track' Property='Opacity' Value='0.84'/></Trigger>
+          <Trigger Property='IsPressed' Value='True'><Setter TargetName='thumb' Property='Width' Value='21'/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate>");
     void Switch(string key,string title,bool on){
-        string yes="Вкл|Қосу|On",no="Выкл|Өшіру|Off";
-        Choice(key,title,on?yes:no,on?no:yes);
+        var toggle=new CheckBox{Content=Label(title,15,inkBrush),Template=switchTemplate,
+            IsChecked=Opt(key,2)==0?on:!on,Cursor=Cursors.Hand};
+        AutomationProperties.SetName(toggle,L(title));
+        toggle.Click+=delegate{
+            bool enabled=toggle.IsChecked==true;
+            prefs[key]=enabled==on?"0":"1";
+            ApplyPrefs(key);SavePrefs();
+            if(key=="weather" || key=="frost"){
+                int index=page.Children.IndexOf((Border)toggle.Parent);
+                PaintSettings();
+                ((CheckBox)((Border)page.Children[index]).Child).Focus();
+            }else if(Motion>0 && SystemParameters.ClientAreaAnimation){
+                var thumb=(FrameworkElement)switchTemplate.FindName("thumb",toggle);
+                thumb.RenderTransform=new TranslateTransform();
+                thumb.RenderTransform.BeginAnimation(TranslateTransform.XProperty,
+                    new DoubleAnimation(enabled?-20:20,0,TimeSpan.FromMilliseconds(145*Motion)){
+                        FillBehavior=FillBehavior.Stop,EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
+            }
+        };
+        page.Children.Add(new Border{Background=paper,CornerRadius=new CornerRadius(15),Margin=new Thickness(0,10,0,0),Child=toggle});
     }
     void BuildPage(){
         switch(section){
@@ -292,7 +387,7 @@ partial class Dock {
             Choice("zoom","Масштаб острова|Арал өлшемі|Island scale","100%","90%","110%","120%");
             Choice("font","Название трека и часы|Ән атауы мен сағат|Track title & clock","M","S","L");break;
         case 9:Choice("lang","Настройки и навигация|Баптаулар мен мәзір|Settings & navigation","Русский","Қазақша","English");break;
-        case 10:SystemSettings();Card("AralShyq  1.2.0","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
+        case 10:SystemSettings();Card("AralShyq  1.2.1","Windows  ·  MIT  ·  Shapi07").Children.Add(Link("GitHub",""));break;
         case 11:
             Card("Ctrl + Alt + D","Показать или свернуть остров|Аралды ашу немесе жабу|Toggle the island");
             Card("GitHub Issues").Children.Add(Link("Сообщить об ошибке|Қате туралы хабарлау|Report a bug","/issues/new"));break;
@@ -306,7 +401,46 @@ partial class Dock {
         prefFile=Path.GetTempFileName();
         checkingPrefs=true;
         try{
+            bool handled=false;
+            var viewport=Find<ScrollViewer>("Viewport");
+            viewport.MaxHeight=99;
+            KeyMessage(IntPtr.Zero,0x007E,IntPtr.Zero,IntPtr.Zero,ref handled);
+            KeyMessage(IntPtr.Zero,0x02E0,IntPtr.Zero,IntPtr.Zero,ref handled);
+            pump(90);
+            if(layoutPending || handled || viewport.MaxHeight<150)throw new Exception("Display relayout");
+            Console.WriteLine("Display and DPI relayout OK");
             OpenSettings();
+            section=2;PaintSettings();settings.UpdateLayout();pump(60);
+            SettingsKey(Key.F,ModifierKeys.Control);
+            sectionSearch.Text="__missing__";
+            if(!SettingsKey(Key.Escape,ModifierKeys.None) || settings==null || sectionSearch.Text!="")
+                throw new Exception("Search escape");
+            sectionSearch.Text=L(sections[5]);
+            if(!SettingsKey(Key.Enter,ModifierKeys.None) || section!=5)throw new Exception("Keyboard section search");
+            settings.UpdateLayout();
+            int count=page.Children.Count;
+            foreach(bool state in new[]{true,false}){
+                var weatherSwitch=(CheckBox)((Border)page.Children[2]).Child;
+                weatherSwitch.IsChecked=state;
+                weatherSwitch.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                settings.UpdateLayout();
+                if(page.Children.Count!=count+(state?1:0))throw new Exception("Weather toggle");
+            }
+            section=2;PaintSettings();settings.UpdateLayout();pump(60);
+            var toggle=((Border)page.Children[2]).Child as CheckBox;
+            if(toggle==null || toggle.IsChecked!=true)throw new Exception("Missing default-on hover switch");
+            toggle.IsChecked=false;
+            toggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            if(Opt("hover",2)!=1 || Find<CheckBox>("Hover").IsChecked!=false || toggle!=((Border)page.Children[2]).Child)
+                throw new Exception("Hover switch detached or failed");
+            toggle.IsChecked=true;
+            toggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            if(Opt("hover",2)!=0)throw new Exception("Hover restore");
+            Console.WriteLine("Settings keyboard search, Escape and both switch defaults OK");
+            prefs["theme"]="1";prefs["lang"]="0";
+            PaintSettings();settings.UpdateLayout();pump(180);
+            Preview("preview-interaction.png",settings);
+            prefs["theme"]="2";
             for(int lang=0;lang<3;lang++){
                 prefs["lang"]=lang.ToString();
                 for(section=0;section<sections.Length;section++){

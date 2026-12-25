@@ -189,7 +189,7 @@ partial class Dock {
         try{
             var json=await http.GetStringAsync("https://api.github.com/repos/Shapi07/AralShyq/releases/latest");
             string tag=(string)new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(json)["tag_name"];
-            bool newer=new Version(tag.TrimStart('v'))>new Version(1,2,0);
+            bool newer=new Version(tag.TrimStart('v'))>new Version(1,2,1);
             if(manual)MessageBox.Show(newer?L("Доступно обновление |Жаңарту бар |Update available ")+tag:L("Установлена актуальная версия|Соңғы нұсқа орнатылған|Up to date"),"AralShyq");
             else if(newer)tray.ShowBalloonTip(4500,"AralShyq "+tag,L("Обновление в GitHub Releases|GitHub Releases жаңартуы|New release on GitHub"),Forms.ToolTipIcon.Info);
         }catch(Exception){if(manual)MessageBox.Show("GitHub · "+L("Нет соединения|Байланыс жоқ|Offline"));}
@@ -218,7 +218,7 @@ partial class Dock {
     }
     void SetupWidgets(){
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
-        if(!testing && http.DefaultRequestHeaders.UserAgent.Count==0)http.DefaultRequestHeaders.UserAgent.ParseAdd("AralShyq/1.2.0");
+        if(!testing && http.DefaultRequestHeaders.UserAgent.Count==0)http.DefaultRequestHeaders.UserAgent.ParseAdd("AralShyq/1.2.1");
         night=Night();SetupMusicPlus();
         win.Closed+=delegate{if(files!=null)files.Dispose();};
     }

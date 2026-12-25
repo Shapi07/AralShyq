@@ -195,7 +195,10 @@ partial class Dock {
         else launcher.Content=frame;
         launcher.Left=side==0?area.Left+(area.Width-r.Width)/2:side==1?area.Left+gap:area.Right-gap-r.Width;
         launcher.Top=side==0?area.Bottom-gap-r.Height:area.Top+(area.Height-r.Height)/2;
-        if(!entering)return;
+        if(!entering){
+            if(!testing && guardedDevice!=device.DeviceName)StartGuard(device.DeviceName);
+            return;
+        }
         launcher.Show();
         if(!testing){
             StartGuard(device.DeviceName);

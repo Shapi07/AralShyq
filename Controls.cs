@@ -111,17 +111,30 @@ partial class Dock {
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
     void SetupKey(){
         var hwnd=new WindowInteropHelper(win).Handle;
+        HwndSource.FromHwnd(hwnd).AddHook(KeyMessage);
         if(!RegisterHotKey(hwnd,1,0x4003,0x44)){
             Find<TextBlock>("Hint").Text="Ctrl + Alt + D уже используется";
             return;
         }
-        HwndSource.FromHwnd(hwnd).AddHook(KeyMessage);
         win.Closing+=delegate {UnregisterHotKey(hwnd,1);};
     }
+    bool layoutPending;
     IntPtr KeyMessage(IntPtr hwnd,int msg,IntPtr id,IntPtr data,ref bool handled){
+        // WM_DISPLAYCHANGE and WM_DPICHANGED arrive before WPF finishes layout.
+        if((msg==0x007E || msg==0x02E0) && !layoutPending){
+            layoutPending=true;
+            win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(delegate{
+                layoutPending=false;
+                if(!win.IsLoaded)return;
+                Find<ScrollViewer>("Viewport").MaxHeight=Math.Max(150,WorkArea().Height/Zoom-65);
+                Center();
+                if(desktopClock!=null)PlaceClock();
+                if(launcher!=null)CreateLauncher();
+            }));
+        }
         if(msg==0x312 && id.ToInt32()==1){
             handled=true;
-            if(win.IsVisible) TogglePanel(); else OpenFromTray(true);
+            if(win.IsVisible){TogglePanel();if(Expanded)win.Activate();}else OpenFromTray(true);
         }
         return IntPtr.Zero;
     }
