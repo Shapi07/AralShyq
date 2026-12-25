@@ -14,7 +14,7 @@ foreach($name in 'Media','Foundation','Storage','Devices'){ $refs+="/r:$env:wind
 $appArgs = @('/nologo','/r:System.Web.Extensions.dll','/r:System.Net.Http.dll','/platform:x86','/optimize+','/codepage:65001','/resource:Dock.xaml',
     '/resource:assets\AralShyq.png,Brand.png','/r:System.Drawing.dll','/resource:assets\AralShyq.ico,Brand.ico',
     '/win32icon:assets\AralShyq.ico') + $refs
-$sources='Dock.cs MusicPlus.cs Widgets.cs Features.cs Settings.cs Desktop.cs DockApps.cs Taskbar.cs Player.cs Tray.cs Logic.cs Media.cs Controls.cs Extras.cs Island.cs Artwork.cs Spectrum.cs'.Split(' ')
+$sources='Dock.cs Lyrics.cs MusicPlus.cs Widgets.cs Features.cs Settings.cs Desktop.cs DockApps.cs Taskbar.cs Player.cs Tray.cs Logic.cs Media.cs Controls.cs Extras.cs Island.cs Artwork.cs Spectrum.cs'.Split(' ')
 if ($Benchmark) {
     & "$fx\csc.exe" @appArgs /main:Bench /out:Bench.exe @sources PlaybackBench.cs
     if ($LASTEXITCODE) { throw 'Benchmark build failed' }

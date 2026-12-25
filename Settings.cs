@@ -357,7 +357,9 @@ partial class Dock {
             Switch("eq","Эквалайзер в такт музыке|Музыка ырғағы|Audio visualizer",true);break;
         case 4:
             Switch("vinyl","Виниловая пластинка|Винил|Spinning vinyl",false);
-            Switch("musicPlus","Избранное, LRC и режимы плеера|Таңдаулылар, LRC және режимдер|Favorites, LRC and playback modes",false);
+            Switch("musicPlus","Избранное, текст песни и режимы плеера|Таңдаулылар, ән мәтіні және ойнату режимдері|Favorites, lyrics and playback modes",false);
+            Switch("autoLyrics","Открывать текст с плеером · LRCLIB|Ойнатқышпен мәтінді ашу · LRCLIB|Open lyrics with player · LRCLIB",false);
+            Card("LRCLIB","Включите текст песни выше. Когда панель видна, название и исполнитель передаются LRCLIB для поиска.|Жоғарыда ән мәтінін қосыңыз. Мәтін көрінгенде ән атауы мен орындаушы LRCLIB қызметіне жіберіледі.|Enable lyrics above. While the panel is visible, title and artist are sent to LRCLIB.");
             Choice("tab","При запуске|Іске қосқанда|Startup tab","Музыка|Музыка|Music","Инструменты|Құралдар|Tools");
             Switch("scroll","Прокрутка названий|Атауларды айналдыру|Scroll track titles",true);break;
         case 5:

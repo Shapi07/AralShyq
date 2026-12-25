@@ -234,8 +234,12 @@ partial class Dock {
             if(version!=selectionVersion) return;
             if(!changed && image==displayed && playing==playingNow && (playing||paused)==hasTrack)return;
             lastTrack=key;
-            if(changed)SongChanged();
+            if(changed){
+                SongChanged();
+                if(Expanded)UpdateTimeline(session,playback,bar,playing);
+            }
             Present(playing,string.IsNullOrWhiteSpace(title)?"Медиаплеер":title,artist,image,color,paused);
+            if(Find<Grid>("LyricPane").IsVisible)SetLyricArt();
         } catch(Exception ex){
             nextAttempt=DateTime.UtcNow.AddSeconds(3);
             if(manager==null || ex is System.Runtime.InteropServices.COMException){

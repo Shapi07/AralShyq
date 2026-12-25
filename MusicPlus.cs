@@ -71,7 +71,7 @@ partial class Dock {
     }
     void SongChanged(){
         verses.Clear();
-        Find<TextBlock>("Line").Visibility=Visibility.Collapsed;
+        ResetLyrics();
         if(Opt("musicPlus",2)>0)FavoriteState();
     }
     static SortedList<double,string> ReadVerses(string[] lines){
@@ -98,9 +98,10 @@ partial class Dock {
             if(new FileInfo(dialog.FileName).Length>524288)throw new InvalidDataException();
             var lines=ReadVerses(File.ReadAllLines(dialog.FileName));
             if(lines.Count==0)throw new InvalidDataException();
-            verses.Clear();
-            foreach(var line in lines)verses.Add(line.Key,line.Value);
-            UpdateMedia();
+            CancelLyrics();
+            SetLyrics(lines,null,"LRC");
+            Find<Grid>("LyricPane").Visibility=Visibility.Visible;
+            UpdateMedia(true);
         }catch(Exception){Message(L("Проверьте файл LRC|LRC файлын тексеріңіз|Check LRC file"));}
     }
     void PlaybackDetails(GlobalSystemMediaTransportControlsSessionPlaybackInfo info,double seconds){
@@ -112,15 +113,7 @@ partial class Dock {
         shuffle.Foreground=info.IsShuffleActive==true?Brushes.Aquamarine:Brushes.White;
         repeat.Foreground=info.AutoRepeatMode.GetValueOrDefault()!=Windows.Media.MediaPlaybackAutoRepeatMode.None?Brushes.Aquamarine:Brushes.White;
         repeat.Content=info.AutoRepeatMode==Windows.Media.MediaPlaybackAutoRepeatMode.Track?"\uE8ED":"\uE8EE";
-        if(verses.Count==0)return;
-        int lo=0,hi=verses.Count;
-        while(lo<hi){int mid=(hi+lo)/2;if(verses.Keys[mid]<=seconds)lo=mid+1;else hi=mid;}
-        var line=Find<TextBlock>("Line");
-        string text=lo==0?"":verses.Values[lo-1];
-        line.Visibility=text==""?Visibility.Collapsed:Visibility.Visible;
-        if(line.Text==text)return;
-        line.Text=text;
-        if(SystemParameters.ClientAreaAnimation && Motion>0)line.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.3,1,TimeSpan.FromMilliseconds(170)));
+        SyncLyrics(seconds,info.PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing?(info.PlaybackRate??1):0);
     }
     async void ChangeMode(bool shuffle){
         var s=visibleSession;
@@ -141,7 +134,7 @@ partial class Dock {
             if(SongName()==""){button.ContextMenu.IsOpen=true;return;}
             ChangeFavorite(SongName());
         };
-        Find<Button>("Lyrics").Click+=delegate{LoadLyrics();};
+        SetupLyrics();
         Find<Button>("Shuffle").Click+=delegate{ChangeMode(true);};
         Find<Button>("RepeatMode").Click+=delegate{ChangeMode(false);};
         Find<FrameworkElement>("FullArt").IsVisibleChanged+=delegate{UpdateVinyl();};

@@ -152,11 +152,26 @@
       </Grid>
       <UniformGrid Rows="1" Name="MusicPlus" Visibility="Collapsed" Margin="0,1,0,4">
        <Button Name="Favorite" ToolTip="Избранное · правый клик — список" FontSize="19" Foreground="#FFABBD">♡</Button>
-       <Button Name="Lyrics" ToolTip="Выбрать локальный текст .lrc">LRC</Button>
+       <Button Name="Lyrics" ToolTip="Найти текст в LRCLIB · ПКМ — файл LRC">Текст</Button>
        <Button Name="Shuffle" FontFamily="Segoe MDL2 Assets" ToolTip="Перемешать">&#xE8B1;</Button>
        <Button Name="RepeatMode" FontFamily="Segoe MDL2 Assets" ToolTip="Повтор">&#xE8EE;</Button>
       </UniformGrid>
-      <TextBlock Name="Line" Visibility="Collapsed" TextAlignment="Center" TextWrapping="Wrap" MaxHeight="60" Foreground="#B9F9E4" FontSize="15" Margin="4,5"/>
+      <Grid Name="LyricPane" Visibility="Collapsed" Height="195" Margin="2,2,2,4" ClipToBounds="True">
+       <Border CornerRadius="15" Background="#48000000"/>
+       <Border CornerRadius="15" Opacity=".5" Name="LyricArt"/>
+       <Grid Margin="6,5">
+        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+        <ScrollViewer Name="LyricView" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+         <StackPanel Name="LyricRows" Margin="4,0"/>
+        </ScrollViewer>
+        <TextBlock Name="LyricHint" FontSize="14" Margin="14" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
+        <DockPanel Grid.Row="1">
+         <Button Name="LyricFile" DockPanel.Dock="Right" Height="26" FontSize="11" Background="#60000000">LRC</Button>
+         <Button Name="LyricRetry" DockPanel.Dock="Right" Height="26" FontSize="11" Background="#60000000">↻</Button>
+         <TextBlock Name="LyricSource" Margin="9,0" VerticalAlignment="Center" Foreground="#E0FFFFFF" FontSize="11" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+       </Grid>
+      </Grid>
       <Grid Name="SeekBar" Background="Transparent" Height="12" Opacity="0" IsHitTestVisible="False" Margin="1,4,1,0">
        <Grid Height="4">
        <Border Background="#40474D" CornerRadius="2"/>

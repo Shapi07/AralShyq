@@ -211,8 +211,19 @@ partial class Dock {
         if(key=="eco")SpectrumRate(onBattery);
         if(Opt("shelf",2)==0)shelf.Clear();
         DrawWidgets();
+        Find<Button>("Lyrics").Content=L("Текст|Мәтін|Lyrics");
+        Find<Button>("Lyrics").ToolTip=L("Найти в LRCLIB по названию и исполнителю · ПКМ — открыть LRC|LRCLIB іздеу · оң жақ батырма — LRC|Search LRCLIB by title and artist · right-click for LRC");
+        Find<Button>("LyricFile").ToolTip=L("Открыть файл LRC|LRC файлын ашу|Open LRC file");
+        Find<Button>("LyricRetry").ToolTip=L("Искать заново|Қайта іздеу|Search again");
         Find<UniformGrid>("MusicPlus").Visibility=Opt("musicPlus",2)>0?Visibility.Visible:Visibility.Collapsed;
-        if(key=="" || key=="musicPlus")SongChanged();
+        if(key=="" || key=="musicPlus" || key=="autoLyrics"){
+            SongChanged();
+            if(Opt("musicPlus",2)>0){
+                bool automatic=Opt("autoLyrics",2)>0;
+                Find<Grid>("LyricPane").Visibility=automatic?Visibility.Visible:Visibility.Collapsed;
+                Find<Button>("Lyrics").Foreground=automatic?Brushes.Aquamarine:Brushes.White;
+            }
+        }
         UpdateVinyl();
         if(key=="previews" && launcher!=null)CreateLauncher();
     }
@@ -315,8 +326,10 @@ partial class Dock {
         ShowSection(true);
         Present(true,"Арал","AralShyq",SampleArt(0x20888A,0x102433));
         win.UpdateLayout();
+        if(win.FindName("LyricPane")==null)throw new Exception("Missing synchronized lyrics panel");
         if(!Find<System.Windows.Shapes.Ellipse>("Vinyl").IsVisible)throw new Exception("Vinyl hidden");
         pump(550);Preview("preview-vinyl.png");
+        CheckLyrics(pump);
         Present(false,"Арал","AralShyq",displayed,paused:true);
         if(rotating)throw new Exception("Paused vinyl");
         ShowSection(false);win.UpdateLayout();

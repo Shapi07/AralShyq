@@ -59,6 +59,7 @@ partial class Dock {
         selectionVersion++;
         seekSession=visibleSession=null;
         lastTrack=seekApp=null;
+        SongChanged();
         ClosePicker();
         nextAttempt=DateTime.MinValue;
         UpdateMedia();

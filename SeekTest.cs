@@ -52,6 +52,16 @@ partial class Dock {
                         if(count>16) throw new Exception("Track change timeout");
                         if(dock.manual==null) throw new Exception("Lost selection on refresh");
                         Console.WriteLine("Live session changed title, cover and tint");
+                        if(dock.seekSession==null || dock.duration<59)throw new Exception("Test timeline unavailable");
+                        dock.SetLyrics(ReadVerses(new[]{"[00:00]A","[00:22]B"}),null,"Test");
+                        var lyric=(System.Windows.Controls.Button)dock.Find<System.Windows.Controls.StackPanel>("LyricRows").Children[1];
+                        lyric.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                        var waitSeek=new System.Windows.Threading.DispatcherFrame();
+                        var timeout=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};
+                        int tries=0;
+                        timeout.Tick+=delegate{if(++tries>30 || (dock.seekSeconds>21 && !dock.loading))waitSeek.Continue=false;};
+                        timeout.Start();System.Windows.Threading.Dispatcher.PushFrame(waitSeek);timeout.Stop();
+                        if(Math.Abs(dock.seekSeconds-22)>.2)throw new Exception("Lyric jump failed");
                     }
                 });
                 if(dock.playingNow!=(change!=null) || !dock.miniVisible || dock.Find<System.Windows.Controls.TextBlock>("MiniTitle").Text!=expected+"B")
@@ -122,6 +132,9 @@ partial class Dock {
                         props.Thumbnail=Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(next);
                         item.ApplyDisplayProperties(props);
                     });
+                    double verseAt=player.PlaybackSession.Position.TotalSeconds;
+                    if(Math.Abs(verseAt-22)>3)throw new Exception("Lyric position mismatch");
+                    Console.WriteLine("Clicked lyric at 22s, actual {0:0.00}s",verseAt);
                     Console.WriteLine("Seek enabled: "+s.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled);
                     var controls=new Dock();
                     foreach(double ratio in new[]{.75,.25}){
