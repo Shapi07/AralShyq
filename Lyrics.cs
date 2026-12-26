@@ -19,7 +19,32 @@ partial class Dock {
     double lyricPosition,lyricRate;
     readonly System.Diagnostics.Stopwatch lyricElapsed=new System.Diagnostics.Stopwatch();
     double LyricTime {get{return lyricPosition+lyricElapsed.Elapsed.TotalSeconds*lyricRate;}}
+    double lyricDelay;
+    string TimingKey(){
+        var parts=(lastTrack??"").Split('\n');
+        if(parts.Length!=3 || string.IsNullOrWhiteSpace(parts[1]))return null;
+        string identity=(parts[1].Trim()+"\n"+parts[2].Trim()).Normalize().ToUpperInvariant();
+        using(var hash=System.Security.Cryptography.SHA256.Create())
+            return "lyric."+BitConverter.ToString(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(identity))).Replace("-","");
+    }
+    void AdjustLyrics(double delta){
+        lyricDelay=delta==0?0:Math.Max(-10,Math.Min(10,lyricDelay+delta));
+        var key=TimingKey();
+        if(key!=null){
+            if(lyricDelay==0)prefs.Remove(key);
+            else prefs[key]=((int)(lyricDelay*2)).ToString();
+            SavePrefs();
+        }
+        DisplayDelay();
+    }
+    void DisplayDelay(){
+        Find<Button>("LyricReset").Content=lyricDelay.ToString("+0.0;-0.0;0.0")+L(" с| с| s");
+        ShowVerse();
+    }
     void SetupLyrics(){
+        Find<Button>("LyricEarlier").Click+=delegate{AdjustLyrics(-.5);};
+        Find<Button>("LyricLater").Click+=delegate{AdjustLyrics(.5);};
+        Find<Button>("LyricReset").Click+=delegate{AdjustLyrics(0);};
         var pane=Find<Grid>("LyricPane");
         var button=Find<Button>("Lyrics");
         button.Click+=delegate{
@@ -58,6 +83,8 @@ partial class Dock {
     }
     void ResetLyrics(){
         CancelLyrics();lyricClock.Stop();lyricIndex=-2;lyricResolved=false;
+        lyricDelay=0;
+        Find<StackPanel>("LyricTiming").Visibility=Visibility.Collapsed;
         Find<StackPanel>("LyricRows").Children.Clear();
         Find<TextBlock>("LyricSource").Text="";
         Find<TextBlock>("LyricHint").Text="";
@@ -91,7 +118,7 @@ partial class Dock {
     static async Task<LyricResult> RequestLyrics(string title,string artist,double length,CancellationToken token){
         var url="https://lrclib.net/api/search?track_name="+Uri.EscapeDataString(title)+"&artist_name="+Uri.EscapeDataString(artist);
         using(var request=new HttpRequestMessage(HttpMethod.Get,url)){
-            request.Headers.UserAgent.ParseAdd("AralShyq/1.2.1 (+https://github.com/Shapi07/AralShyq)");
+            request.Headers.UserAgent.ParseAdd("AralShyq/1.2.2 (+https://github.com/Shapi07/AralShyq)");
             using(var response=await http.SendAsync(request,token).ConfigureAwait(false)){
                 response.EnsureSuccessStatusCode();
                 string json=await response.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -136,8 +163,9 @@ partial class Dock {
         view.ScrollToTop();
         Find<TextBlock>("LyricHint").Text="";
         bool timed=lines.Count>0 && lines.Count<=600;
-        Find<TextBlock>("LyricSource").Text=source+L(timed?"  ·  Синхронизация|  ·  Синхронды|  ·  Synced":"  ·  Без тайминга|  ·  Уақытсыз|  ·  Plain text");
-        rows.Margin=new Thickness(5,timed?54:6,5,timed?54:6);
+        Find<StackPanel>("LyricTiming").Visibility=timed?Visibility.Visible:Visibility.Collapsed;
+        Find<TextBlock>("LyricSource").Text=timed?source:source+L("  ·  Без тайминга|  ·  Уақытсыз|  ·  Plain text");
+        rows.Margin=new Thickness(5,timed?60:6,5,timed?60:6);
         if(!timed){
             rows.Children.Add(new TextBlock{Text=plain??string.Join("\n",lines.Values),TextWrapping=TextWrapping.Wrap,FontSize=16,LineHeight=24,Margin=new Thickness(6)});
             return;
@@ -146,15 +174,19 @@ partial class Dock {
             verses.Add(pair.Key,pair.Value);
             double at=pair.Key;
             var label=new TextBlock{Text=pair.Value==""?"•  •  •":pair.Value,TextWrapping=TextWrapping.Wrap,
-                FontWeight=FontWeights.SemiBold,FontSize=17,Width=265,Margin=new Thickness(0,5,0,5)};
+                FontWeight=FontWeights.Bold,FontSize=19,Width=258,Margin=new Thickness(0,6,0,6),RenderTransformOrigin=new Point(0,.5),RenderTransform=new ScaleTransform(.89,.89)};
             var row=new Button{Content=label,Background=Brushes.Transparent,Height=double.NaN,MinHeight=34,
-                Opacity=.57,Margin=new Thickness(0),Focusable=false};
+                Opacity=.54,Margin=new Thickness(0),Focusable=false};
             row.Click+=delegate{SeekVerse(at);};
             rows.Children.Add(row);
         }
-        ShowVerse();
+        int steps;
+        string key=TimingKey();
+        lyricDelay=key!=null && int.TryParse(ReadPref(key),out steps) && steps>=-20 && steps<=20?steps*.5:0;
+        DisplayDelay();
     }
     async void SeekVerse(double seconds){
+        seconds=Math.Max(0,Math.Min(duration,seconds+lyricDelay));
         var target=seekSession;
         var track=lastTrack;
         try{
@@ -166,7 +198,9 @@ partial class Dock {
         Message(L("Перемотка недоступна|Айналдыру қолжетімсіз|Seeking unavailable"));
     }
     void SyncLyrics(double position,double rate){
+        bool scheduled=lyricClock.IsEnabled && rate==lyricRate && Math.Abs(LyricTime-position)<.025;
         lyricPosition=position;lyricRate=rate;lyricElapsed.Restart();
+        if(scheduled)return;
         if(verses.Count>0)ShowVerse();
     }
     void CheckLyrics(Action<int> pump){
@@ -180,10 +214,17 @@ partial class Dock {
         SetLyrics(ReadVerses(new[]{"[00:00]На стекле мерцает город","[00:01.10]Небо светится над нами","[00:02]И до самого рассвета","[00:04]Слышен тихий шум волны","[00:06]• • •"}),null,"LRC");
         pump(420);
         if(lyricIndex!=1)throw new Exception("Timed line");
-        SyncLyrics(2.2,0);pump(420);
+        SyncLyrics(2.2,0);pump(550);
         if(Find<Border>("LyricArt").Background==null)throw new Exception("Lyrics art");
         if(lyricClock.IsEnabled || lyricIndex!=2 || Find<ScrollViewer>("LyricView").VerticalOffset<=0)throw new Exception("Lyrics pause");
-        Preview("preview-lyrics.png");
+        var delay=Find<Button>("LyricLater");
+        if(delay==null)throw new Exception("Missing lyric timing controls");
+        delay.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(lyricIndex!=1 || lyricClock.IsEnabled)throw new Exception("Paused lyric delay");
+        pump(550);Preview("preview-delay.png");
+        Find<Button>("LyricReset").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(lyricIndex!=2)throw new Exception("Timing reset");
+        pump(550);Preview("preview-lyrics.png");
         SyncLyrics(.1,1);
         if(lyricIndex!=0)throw new Exception("Lyrics rewind");
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -194,11 +235,29 @@ partial class Dock {
         if(lyricResolved || Find<StackPanel>("LyricRows").Children.Count!=0)throw new Exception("Stale lyrics");
         Console.WriteLine("Lyrics match, time, pause, rewind, hidden idle, plain text and reset OK");
     }
+    void FocusVerse(Button row,bool current,bool animate){
+        var scale=(ScaleTransform)((TextBlock)row.Content).RenderTransform;
+        double size=current?1:.89;
+        double alpha=current?1:.54;
+        double from=scale.ScaleX,opacity=row.Opacity;
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty,null);
+        row.BeginAnimation(UIElement.OpacityProperty,null);
+        scale.ScaleX=scale.ScaleY=size;
+        row.Opacity=alpha;
+        if(!animate)return;
+        var time=TimeSpan.FromMilliseconds(310*Motion);
+        var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
+        var zoom=new DoubleAnimation(from,size,time){FillBehavior=FillBehavior.Stop,EasingFunction=ease};
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty,zoom);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty,zoom);
+        row.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(opacity,alpha,time){FillBehavior=FillBehavior.Stop,EasingFunction=ease});
+    }
     void ShowVerse(){
         lyricClock.Stop();
         var view=Find<ScrollViewer>("LyricView");
         if(!view.IsVisible || verses.Count==0)return;
-        double seconds=LyricTime;
+        double seconds=LyricTime-lyricDelay;
         int lo=0,hi=verses.Count;
         while(lo<hi){int mid=(hi+lo)/2;if(verses.Keys[mid]<=seconds)lo=mid+1;else hi=mid;}
         if(lyricRate>0 && lo<verses.Count){
@@ -209,25 +268,22 @@ partial class Dock {
         if(index==lyricIndex)return;
         var rows=Find<StackPanel>("LyricRows");
         bool animate=SystemParameters.ClientAreaAnimation && Motion>0 && lyricIndex>=0 && Math.Abs(lyricIndex-index)==1;
-        if(lyricIndex>=0){
-            var old=rows.Children[lyricIndex];
-            old.BeginAnimation(UIElement.OpacityProperty,null);old.Opacity=.57;
-        }
+        if(lyricIndex>=0)FocusVerse((Button)rows.Children[lyricIndex],false,animate);
         lyricIndex=index;
         if(index<0){rows.RenderTransform=Transform.Identity;view.ScrollToTop();return;}
         var active=(Button)rows.Children[index];
-        active.Opacity=1;
+        FocusVerse(active,true,animate);
         view.UpdateLayout();
         double y=active.TranslatePoint(new Point(),rows).Y+rows.Margin.Top+(active.ActualHeight-view.ViewportHeight)/2;
         y=Math.Max(0,Math.Min(y,view.ScrollableHeight));
-        double shift=y-view.VerticalOffset;
+        double shift=y-view.VerticalOffset+rows.RenderTransform.Value.OffsetY;
         var move=new TranslateTransform();
         rows.RenderTransform=move;
         view.ScrollToVerticalOffset(y);
         if(animate && Math.Abs(shift)<130){
-            var t=TimeSpan.FromMilliseconds(280*Motion);
+            var t=TimeSpan.FromMilliseconds(360*Motion);
             move.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(shift,0,t){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
-            active.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.57,1,t){FillBehavior=FillBehavior.Stop});
+
         }
     }
 }

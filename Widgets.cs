@@ -189,7 +189,7 @@ partial class Dock {
         try{
             var json=await http.GetStringAsync("https://api.github.com/repos/Shapi07/AralShyq/releases/latest");
             string tag=(string)new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(json)["tag_name"];
-            bool newer=new Version(tag.TrimStart('v'))>new Version(1,2,1);
+            bool newer=new Version(tag.TrimStart('v'))>new Version(1,2,2);
             if(manual)MessageBox.Show(newer?L("Доступно обновление |Жаңарту бар |Update available ")+tag:L("Установлена актуальная версия|Соңғы нұсқа орнатылған|Up to date"),"AralShyq");
             else if(newer)tray.ShowBalloonTip(4500,"AralShyq "+tag,L("Обновление в GitHub Releases|GitHub Releases жаңартуы|New release on GitHub"),Forms.ToolTipIcon.Info);
         }catch(Exception){if(manual)MessageBox.Show("GitHub · "+L("Нет соединения|Байланыс жоқ|Offline"));}
@@ -213,6 +213,9 @@ partial class Dock {
         DrawWidgets();
         Find<Button>("Lyrics").Content=L("Текст|Мәтін|Lyrics");
         Find<Button>("Lyrics").ToolTip=L("Найти в LRCLIB по названию и исполнителю · ПКМ — открыть LRC|LRCLIB іздеу · оң жақ батырма — LRC|Search LRCLIB by title and artist · right-click for LRC");
+        Find<Button>("LyricEarlier").ToolTip=L("Текст раньше на 0,5 с|0,5 с ертерек|Lyrics 0.5 s earlier");
+        Find<Button>("LyricLater").ToolTip=L("Текст позже на 0,5 с|0,5 с кейін|Lyrics 0.5 s later");
+        Find<Button>("LyricReset").ToolTip=L("Сбросить сдвиг текста|Ығысуды қалпына келтіру|Reset lyric timing");
         Find<Button>("LyricFile").ToolTip=L("Открыть файл LRC|LRC файлын ашу|Open LRC file");
         Find<Button>("LyricRetry").ToolTip=L("Искать заново|Қайта іздеу|Search again");
         Find<UniformGrid>("MusicPlus").Visibility=Opt("musicPlus",2)>0?Visibility.Visible:Visibility.Collapsed;
@@ -229,7 +232,7 @@ partial class Dock {
     }
     void SetupWidgets(){
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
-        if(!testing && http.DefaultRequestHeaders.UserAgent.Count==0)http.DefaultRequestHeaders.UserAgent.ParseAdd("AralShyq/1.2.1");
+        if(!testing && http.DefaultRequestHeaders.UserAgent.Count==0)http.DefaultRequestHeaders.UserAgent.ParseAdd("AralShyq/1.2.2");
         night=Night();SetupMusicPlus();
         win.Closed+=delegate{if(files!=null)files.Dispose();};
     }

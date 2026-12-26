@@ -162,12 +162,25 @@
        <Grid Margin="6,5">
         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="32"/></Grid.RowDefinitions>
         <ScrollViewer Name="LyricView" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+         <ScrollViewer.OpacityMask>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+           <GradientStop Color="#55FFFFFF" Offset="0"/>
+           <GradientStop Color="White" Offset=".21"/>
+           <GradientStop Color="White" Offset=".79"/>
+           <GradientStop Color="#55FFFFFF" Offset="1"/>
+          </LinearGradientBrush>
+         </ScrollViewer.OpacityMask>
          <StackPanel Name="LyricRows" Margin="4,0"/>
         </ScrollViewer>
         <TextBlock Name="LyricHint" FontSize="14" Margin="14" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
         <DockPanel Grid.Row="1">
          <Button Name="LyricFile" DockPanel.Dock="Right" Height="26" FontSize="11" Background="#60000000">LRC</Button>
          <Button Name="LyricRetry" DockPanel.Dock="Right" Height="26" FontSize="11" Background="#60000000">↻</Button>
+         <StackPanel Name="LyricTiming" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+          <Button Name="LyricEarlier" Height="26" Width="32" Background="#60000000">−</Button>
+          <Button Name="LyricReset" Height="26" Width="62" FontSize="11" Background="#60000000"/>
+          <Button Name="LyricLater" Height="26" Width="32" Background="#60000000">+</Button>
+         </StackPanel>
          <TextBlock Name="LyricSource" Margin="9,0" VerticalAlignment="Center" Foreground="#E0FFFFFF" FontSize="11" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
        </Grid>
